@@ -61,7 +61,16 @@ services:
     shm_size: 256m
     command: ["-file-timeout", "2m"]
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5050/version >/dev/null 2>&1 || curl -fsS http://127.0.0.1:5050/version >/dev/null 2>&1"]
+      test: &gojudge-probe
+        - CMD
+        - python3
+        - -I
+        - -S
+        - -B
+        - -c
+        - >-
+          import http.client; c = http.client.HTTPConnection("127.0.0.1", 5050, timeout=2);
+          c.request("GET", "/version"); raise SystemExit(c.getresponse().status != 200)
       interval: 5s
       timeout: 5s
       retries: 30
@@ -98,7 +107,7 @@ services:
       - 2m
       - -no-fallback
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5050/version"]
+      test: *gojudge-probe
       interval: 5s
       timeout: 5s
       retries: 30

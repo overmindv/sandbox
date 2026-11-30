@@ -42,7 +42,7 @@ COPY runtimes/python/requirements.txt /opt/pytest-requirements.txt
 # В базовом образе еще нет исправления libzstd1 из DSA-6657-1.
 RUN set -eux; \
 	apt-get update; \
-	apt-get install -y --no-install-recommends curl libzstd1; \
+	apt-get install -y --no-install-recommends libzstd1; \
 	dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libzstd1)" ge '1.5.7+dfsg-1+deb13u1'; \
 	dpkg --compare-versions "$(dpkg-query -W -f='${Version}' zlib1g)" ge '1:1.3.dfsg+really1.3.1-1+deb13u1'; \
 	rm -rf /var/lib/apt/lists/*; \
@@ -94,7 +94,13 @@ COPY internal/javaclass/ ./internal/javaclass/
 RUN --network=none CGO_ENABLED=0 GOTOOLCHAIN=local GOENV=off \
 	go build -trimpath -ldflags="-s -w" -o /out/sandbox-kotlin-compile ./cmd/sandbox-kotlin-compile
 
-FROM runtime AS kotlin-dist
+FROM runtime AS download-tools
+RUN set -eux; \
+	apt-get update; \
+	apt-get install -y --no-install-recommends curl; \
+	rm -rf /var/lib/apt/lists/*
+
+FROM download-tools AS kotlin-dist
 RUN set -eu; \
 	curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
 		--retry 2 --connect-timeout 15 --max-time 300 --output /tmp/kotlin.zip \
@@ -133,7 +139,7 @@ COPY --from=typescript-node /usr/local/bin/node /usr/local/bin/node
 COPY --from=typescript-tools /out/sandbox-ts-run /usr/local/bin/
 RUN --network=none test "$(/usr/local/bin/node --version)" = "v24.22.3"
 
-FROM runtime AS typescript-dist
+FROM download-tools AS typescript-dist
 ARG TARGETARCH
 RUN set -eux; \
 	unpack_package() { \
