@@ -123,9 +123,17 @@ start_judge() {
 }
 runner=$(start_judge runner "$runner_image")
 compiler=$(start_judge compiler "$compiler_image")
+version_probe='import http.client; c = http.client.HTTPConnection("127.0.0.1", 5050, timeout=2); c.request("GET", "/version"); raise SystemExit(c.getresponse().status != 200)'
+judge_ready() {
+    if [ "$profile" = swift ] && [ "$1" = "$compiler" ]; then
+        docker exec "$1" curl -fsS http://127.0.0.1:5050/version
+    else
+        docker exec "$1" python3 -I -S -B -c "$version_probe"
+    fi
+}
 for judge in "$runner" "$compiler"; do
     tries=0
-    until docker exec "$judge" curl -fsS http://127.0.0.1:5050/version >/dev/null 2>&1; do
+    until judge_ready "$judge" >/dev/null 2>&1; do
         tries=$((tries + 1))
         if [ "$tries" -eq 20 ]; then
             printf '%s\n' 'go-judge did not become ready' >&2
