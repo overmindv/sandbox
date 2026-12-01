@@ -3,6 +3,17 @@ set -eu
 
 cd "$(dirname -- "$0")/.."
 case "${1:-}" in
+    python-go)
+        profile=python-go
+        runner_image=${SANDBOX_PYTHON_GO_RUNNER_IMAGE:-overmindv/sandbox-gojudge-python-go:local}
+        compiler_image=${SANDBOX_PYTHON_GO_COMPILER_IMAGE:-$runner_image}
+        binary=${SANDBOX_PYTHON_GO_TEST_BINARY:-}
+        worker_binary=${SANDBOX_PYTHON_GO_WORKER_TEST_BINARY:-}
+        count=${SANDBOX_PYTHON_GO_TEST_COUNT:-1}
+        integration=SANDBOX_GOJUDGE_INTEGRATION
+        executor_tests='^(TestLiveGoJudge(RuntimeVersions|RunsPythonPytest|RunsGoTest|CompilesOnceForMultipleCases)|TestLiveMaliciousSolutionsCannotForgeGrading)$'
+        worker_tests='^TestLiveWorkerBuildsGoOutsideRunTimeout$'
+        ;;
     cpp)
         profile=cpp
         runner_image=${SANDBOX_CPP_RUNNER_IMAGE:-overmindv/sandbox-gojudge:local}
@@ -70,7 +81,7 @@ case "${1:-}" in
         worker_tests='^TestLiveWorkerExecutesSwift$'
         ;;
     *)
-        printf 'Usage: %s cpp|java|kotlin|typescript|csharp|swift\n' "$0" >&2
+        printf 'Usage: %s python-go|cpp|java|kotlin|typescript|csharp|swift\n' "$0" >&2
         exit 2
         ;;
 esac
@@ -109,7 +120,11 @@ if [ -z "$worker_binary" ]; then
     GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go test -c -o "$worker_binary" ./internal/app
 fi
 
-docker network create --internal "$network" >/dev/null
+if [ -n "${SANDBOX_COMPILED_TEST_SUBNET:-}" ]; then
+    docker network create --internal --subnet "$SANDBOX_COMPILED_TEST_SUBNET" "$network" >/dev/null
+else
+    docker network create --internal "$network" >/dev/null
+fi
 network_created=true
 start_judge() {
     alias=$1
@@ -143,7 +158,11 @@ for judge in "$runner" "$compiler"; do
     done
 done
 
-if [ "$profile" = swift ]; then
+if [ "$profile" = python-go ]; then
+    [ "$(docker exec "$runner" python3 --version)" = "Python 3.12.16" ]
+    [ "$(docker exec "$compiler" /usr/local/go/bin/go env GOVERSION)" = "go1.26.11" ]
+    docker exec "$runner" python3 -c 'import importlib.util; assert importlib.util.find_spec("pip") is None'
+elif [ "$profile" = swift ]; then
     docker exec "$runner" test ! -e /usr/bin/swiftc
     docker exec "$runner" test ! -e /usr/bin/swift
     docker exec "$runner" test -f /usr/lib/swift/linux/libswiftCore.so
@@ -204,19 +223,30 @@ fi
 run_tests() {
     suite=$1
     shift
+    set -- --entrypoint /fixture/test "$runner_image" -test.v "$@"
+    if [ "$profile" = python-go ]; then
+        set -- --workdir /repo/internal/execution/gojudge \
+            --mount "type=bind,src=$repo_dir/tests/fixtures/malicious,dst=/repo/tests/fixtures/malicious,readonly" "$@"
+    else
+        set -- --workdir /repo "$@"
+    fi
     docker run --rm --pull never --network "$network" --read-only --cap-drop ALL \
         --security-opt no-new-privileges --tmpfs /tmp:size=32m \
         --mount "type=bind,src=$suite,dst=/fixture/test,readonly" \
         --mount "type=bind,src=$repo_dir/configs,dst=/repo/configs,readonly" \
-        --workdir /repo --env "$integration=1" \
+        --env "$integration=1" \
         --env "SANDBOX_GOJUDGE_INTEGRATION=${SANDBOX_GOJUDGE_INTEGRATION:-0}" \
         --env SANDBOX_GOJUDGE_BASE_URL=http://runner:5050 \
         --env SANDBOX_GOJUDGE_COMPILER_URL=http://compiler:5050 \
         --env SANDBOX_SWIFT_TEST_KAFKA_BROKER="$broker_addr" \
-        --entrypoint /fixture/test "$runner_image" -test.v "$@"
+        "$@"
 }
 
-if [ "$profile" = cpp ]; then
+if [ "$profile" = python-go ]; then
+    SANDBOX_GOJUDGE_INTEGRATION=1 run_tests "$binary" -test.run "$executor_tests" -test.count "$count"
+    SANDBOX_GOJUDGE_INTEGRATION=1 run_tests "$worker_binary" -test.run "$worker_tests"
+    exit 0
+elif [ "$profile" = cpp ]; then
     SANDBOX_GOJUDGE_INTEGRATION=1 run_tests "$binary" -test.run "$executor_tests" -test.count "$count"
 else
     run_tests "$binary" -test.run "$executor_tests" -test.count "$count"
