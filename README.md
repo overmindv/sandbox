@@ -73,6 +73,21 @@ make dev-up-observability
 make dev-up-object-storage
 ```
 
+### Отдельный образ Python и Go
+
+Target `python-go-runner` содержит Python 3.12.16, pytest 9.2.0 и Go 1.26.11.
+Он собирается отдельно и не меняет образы в Compose или релизном манифесте:
+
+```sh
+docker build -f deployments/docker/Dockerfile.gojudge-runtime --target python-go-runner -t overmindv/sandbox-gojudge-python-go:local .
+sh scripts/test-compiled-live.sh python-go
+```
+
+Этот target не поддерживает контракт SQLite 3.46.1: системная библиотека имеет
+версию 3.54.1. Для SQLite и остальных языков сохраняются прежние targets.
+Без `--target` по-прежнему собирается `runner`. Выбор нового образа для кандидата
+выполняется отдельно после проверки совместимости.
+
 ### Topics
 
 Compose запускает `kafka-topics` один раз при старте. Отдельно пересоздать/проверить topics можно так:

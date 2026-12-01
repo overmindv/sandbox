@@ -220,4 +220,30 @@ RUN --network=none /usr/bin/swiftc --version | grep -F 'Swift version 6.4.3' && 
 ENTRYPOINT ["/opt/go-judge"]
 CMD []
 
+FROM cgr.dev/chainguard/wolfi-base@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7 AS python-go-runner
+
+USER root
+RUN apk add --no-cache python-3.12=3.12.16_git20261116-r0
+COPY runtimes/python/requirements.txt /opt/pytest-requirements.txt
+RUN python3 -m venv --copies /usr/local && \
+	/usr/local/bin/python3 -m pip --disable-pip-version-check install --no-cache-dir --only-binary=:all: --require-hashes -r /opt/pytest-requirements.txt && \
+	/usr/local/bin/python3 -m pip --disable-pip-version-check check && \
+	/usr/local/bin/python3 -m pip --disable-pip-version-check uninstall -y pip
+
+WORKDIR /opt
+COPY --from=judge /opt/mount.yaml /opt/
+COPY --from=judge-build /out/go-judge /opt/go-judge
+COPY --from=go-runtime /usr/local/go /usr/local/go
+COPY --from=go-test-tools /out/ /usr/local/bin/
+ENV PATH="/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+	CGO_ENABLED=0 \
+	GOCACHE=/tmp/go-build \
+	GOMODCACHE=/tmp/go-mod \
+	GOTOOLCHAIN=local \
+	GOPROXY=off
+RUN --network=none python3 -c 'import pytest, sys; assert sys.version_info[:3] == (3, 12, 16); assert pytest.__version__ == "9.2.0"' && \
+	test "$(go env GOVERSION)" = "go1.26.11"
+ENTRYPOINT ["/opt/go-judge"]
+CMD []
+
 FROM runtime AS runner
