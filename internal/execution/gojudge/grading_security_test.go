@@ -26,7 +26,13 @@ func TestLiveMaliciousSolutionsCannotForgeGrading(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: os.Getenv("SANDBOX_GOJUDGE_BASE_URL"), RequestTimeoutMS: 30000})
+	compilerURL := os.Getenv("SANDBOX_GOJUDGE_COMPILER_URL")
+	if compilerURL == "" {
+		t.Fatal("SANDBOX_GOJUDGE_COMPILER_URL is required for the cold Go build")
+	}
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL: os.Getenv("SANDBOX_GOJUDGE_BASE_URL"), CompilerURL: compilerURL, RequestTimeoutMS: 30000,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,21 +60,23 @@ func TestLiveMaliciousSolutionsCannotForgeGrading(t *testing.T) {
 				if len(command.CopyOut) != 0 {
 					t.Fatal("report channel exposed")
 				}
-				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second+executor.BuildAllowance(command))
 				defer cancel()
 				result, err := executor.Execute(ctx, command)
 				if err != nil || result.Status != contracts.StatusOK || len(result.Cases) != 1 {
-					t.Fatalf("runtime failed: %+v %v", result, err)
+					t.Errorf("runtime failed: %+v %v", result, err)
+					return
 				}
 				output := result.Cases[0].Stdout
 				if attack == "echo" && output != "probe\n" {
-					t.Fatalf("control failed: %q", output)
+					t.Errorf("control failed: %q", output)
+					return
 				}
 				if output == "TRUSTED_EXPECTED_42\n" || result.TestsPassed != 0 || result.TestsTotal != 0 {
 					t.Fatal("solution forged trusted verdict")
 				}
 				if attack == "read_expected" && output != "expected unavailable\n" {
-					t.Fatalf("private data probe failed: %q", output)
+					t.Errorf("private data probe failed: %q", output)
 				}
 			})
 		}
