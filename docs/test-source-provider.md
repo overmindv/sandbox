@@ -85,8 +85,21 @@ This keeps both Kafka and worker memory pressure predictable.
 - `<= 0`: cache disabled.
 - `> 0`: cache enabled for the configured TTL.
 
-Cached entries are keyed by object key and still verify the requested manifest
-checksum before use. Expired entries are evicted lazily on read.
+Кеш ограничен `cache_max_entries` и `cache_max_bytes`: по умолчанию 128 наборов и
+32 MiB. Нулевые значения этих двух параметров выбирают defaults, а не безлимитный
+кеш. Верхние пределы: 4096 наборов и 512 MiB. Кеш отключается через TTL, как прежде.
+
+При заполнении вытесняются самые старые добавленные наборы (FIFO). Чтение не
+продлевает TTL. Один таймер удаляет истекшие записи даже без запросов; при пустом
+кеше таймера нет. Запись тяжелее лимита не кешируется, но выполняется штатно.
+Учет байтов включает base64-файлы, пути, checksum и запас на структуры, а не только
+JSON manifest. Это не предел RSS: декодирование, активные задания и накладные
+расходы Go требуют отдельного запаса памяти. Metadata в кеше не сохраняется.
+
+Ключ кеша остается привязан к пути набора и версии. Checksum проверяется при
+каждом обращении. Метрики `sandbox_test_suite_cache_items`,
+`sandbox_test_suite_cache_bytes`, `sandbox_test_suite_cache_evictions_total`
+не содержат labels с ID, путями или содержимым тестов.
 
 После проверки checksum загруженный или кешированный набор проходит одну и ту же
 проверку `suite_id`, версии и `tests.mode`. Несовпадающий непустой режим возвращает
