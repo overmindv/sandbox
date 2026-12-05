@@ -391,7 +391,8 @@ func (s *countingStore) Close() error {
 	return s.inner.Close()
 }
 
-func putSuitePayload(t *testing.T, store objectstore.Store, bucket string, prefix string, suite Suite, version string) ([]byte, bool) {
+func putSuitePayload(t testing.TB, store objectstore.Store, bucket string, prefix string, suite Suite, version string) ([]byte, bool) {
+	t.Helper()
 	payload, err := json.Marshal(suite)
 	if err != nil {
 		t.Errorf("marshal suite: %v", err)
