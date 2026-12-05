@@ -162,6 +162,11 @@ func newPipeline(cfg config.Config, logger *observability.Logger, deps WorkerDep
 			return nil, nil, nil, fmt.Errorf("create test source provider: %w", err)
 		}
 	}
+	if cache, ok := testSources.(interface {
+		SetCacheMetrics(*observability.SchedulerMetrics)
+	}); ok {
+		cache.SetCacheMetrics(metrics)
+	}
 
 	topics := kafka.TopicNamesFromConfig(cfg.Kafka.Topics)
 	securityPolicy := security.PolicyFromConfigAndLimits(cfg, limitsConfig)
