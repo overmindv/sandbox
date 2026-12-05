@@ -115,6 +115,7 @@ Initial environment variables:
 | `SANDBOX_TESTS_CACHE_TTL_MS` | `tests.object_storage.cache_ttl_ms` |
 | `SANDBOX_TESTS_CACHE_MAX_ENTRIES` | `tests.object_storage.cache_max_entries` |
 | `SANDBOX_TESTS_CACHE_MAX_BYTES` | `tests.object_storage.cache_max_bytes` |
+| `SANDBOX_TESTS_MAX_CONCURRENT_FETCHES` | `tests.object_storage.max_concurrent_fetches` |
 | `SANDBOX_TESTS_OBJECT_MAX_BYTES` | `tests.object_storage.max_bytes` |
 | `SANDBOX_TESTS_REQUEST_TIMEOUT_MS` | `tests.object_storage.request_timeout_ms` |
 | `SANDBOX_TESTS_FORCE_PATH_STYLE` | `tests.object_storage.force_path_style` |
@@ -157,6 +158,13 @@ language adapter. Fetch failures are retryable infrastructure errors; malformed
 suites and checksum mismatches become terminal `invalid_request` results.
 
 ## Safety Defaults
+
+Общие загрузки `sandbox.testsuite.v1` ограничены `max_concurrent_fetches`: по умолчанию
+4, допустимый диапазон 0-32, ноль выбирает значение по умолчанию. При заполнении
+лимита запрос ждет слот до отмены своего контекста. Таймаут общей загрузки задает
+`request_timeout_ms`: при нуле 10 секунд, жесткий предел 60 секунд независимо от
+настройки HTTP-клиента. Лимит загрузок действует и при отключенном кеше.
+Загрузка stdin-манифестов `sandbox.inputs.v1` через `ResolveInputs` не меняется.
 
 The config defaults are intentionally restrictive:
 

@@ -15,12 +15,14 @@ import (
 )
 
 const (
-	ConfigSchemaVersion         = "sandbox.config.v1"
-	DefaultConfigFile           = "configs/local.yaml"
-	DefaultTestsCacheMaxEntries = 128
-	DefaultTestsCacheMaxBytes   = 32 * 1024 * 1024
-	HardMaxTestsCacheEntries    = 4096
-	HardMaxTestsCacheBytes      = 512 * 1024 * 1024
+	ConfigSchemaVersion           = "sandbox.config.v1"
+	DefaultConfigFile             = "configs/local.yaml"
+	DefaultTestsCacheMaxEntries   = 128
+	DefaultTestsCacheMaxBytes     = 32 * 1024 * 1024
+	HardMaxTestsCacheEntries      = 4096
+	HardMaxTestsCacheBytes        = 512 * 1024 * 1024
+	DefaultTestsConcurrentFetches = 4
+	HardMaxTestsConcurrentFetches = 32
 )
 
 var envPattern = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
@@ -181,20 +183,21 @@ type InlineTestsConfig struct {
 }
 
 type ObjectStorageTestsConfig struct {
-	Enabled          bool   `yaml:"enabled"`
-	Provider         string `yaml:"provider"`
-	Bucket           string `yaml:"bucket"`
-	Endpoint         string `yaml:"endpoint"`
-	Region           string `yaml:"region"`
-	AccessKeyID      string `yaml:"access_key_id"`
-	SecretAccessKey  string `yaml:"secret_access_key"`
-	KeyPrefix        string `yaml:"key_prefix"`
-	CacheTTLMS       int    `yaml:"cache_ttl_ms"`
-	CacheMaxEntries  int    `yaml:"cache_max_entries"`
-	CacheMaxBytes    int    `yaml:"cache_max_bytes"`
-	MaxBytes         int    `yaml:"max_bytes"`
-	RequestTimeoutMS int    `yaml:"request_timeout_ms"`
-	ForcePathStyle   bool   `yaml:"force_path_style"`
+	Enabled              bool   `yaml:"enabled"`
+	Provider             string `yaml:"provider"`
+	Bucket               string `yaml:"bucket"`
+	Endpoint             string `yaml:"endpoint"`
+	Region               string `yaml:"region"`
+	AccessKeyID          string `yaml:"access_key_id"`
+	SecretAccessKey      string `yaml:"secret_access_key"`
+	KeyPrefix            string `yaml:"key_prefix"`
+	CacheTTLMS           int    `yaml:"cache_ttl_ms"`
+	CacheMaxEntries      int    `yaml:"cache_max_entries"`
+	CacheMaxBytes        int    `yaml:"cache_max_bytes"`
+	MaxConcurrentFetches int    `yaml:"max_concurrent_fetches"`
+	MaxBytes             int    `yaml:"max_bytes"`
+	RequestTimeoutMS     int    `yaml:"request_timeout_ms"`
+	ForcePathStyle       bool   `yaml:"force_path_style"`
 }
 
 type StorageConfig struct {
@@ -352,13 +355,14 @@ func Default() Config {
 				MaxTotalBytes: 524288,
 			},
 			ObjectStorage: ObjectStorageTestsConfig{
-				Provider:         "disabled",
-				KeyPrefix:        "sandbox-tests",
-				CacheMaxEntries:  DefaultTestsCacheMaxEntries,
-				CacheMaxBytes:    DefaultTestsCacheMaxBytes,
-				MaxBytes:         1048576,
-				RequestTimeoutMS: 10000,
-				ForcePathStyle:   true,
+				Provider:             "disabled",
+				KeyPrefix:            "sandbox-tests",
+				CacheMaxEntries:      DefaultTestsCacheMaxEntries,
+				CacheMaxBytes:        DefaultTestsCacheMaxBytes,
+				MaxConcurrentFetches: DefaultTestsConcurrentFetches,
+				MaxBytes:             1048576,
+				RequestTimeoutMS:     10000,
+				ForcePathStyle:       true,
 			},
 		},
 		Storage: StorageConfig{
@@ -588,6 +592,9 @@ func applyEnvOverrides(cfg *Config) error {
 		return err
 	}
 	if err := applyIntEnv("SANDBOX_TESTS_CACHE_MAX_BYTES", &cfg.Tests.ObjectStorage.CacheMaxBytes); err != nil {
+		return err
+	}
+	if err := applyIntEnv("SANDBOX_TESTS_MAX_CONCURRENT_FETCHES", &cfg.Tests.ObjectStorage.MaxConcurrentFetches); err != nil {
 		return err
 	}
 	if err := applyIntEnv("SANDBOX_TESTS_OBJECT_MAX_BYTES", &cfg.Tests.ObjectStorage.MaxBytes); err != nil {
@@ -906,6 +913,9 @@ func (cfg Config) Validate() error {
 	}
 	if cfg.Tests.ObjectStorage.MaxBytes < 0 {
 		errs = append(errs, "tests.object_storage.max_bytes must not be negative")
+	}
+	if cfg.Tests.ObjectStorage.MaxConcurrentFetches < 0 || cfg.Tests.ObjectStorage.MaxConcurrentFetches > HardMaxTestsConcurrentFetches {
+		errs = append(errs, "tests.object_storage.max_concurrent_fetches must be between 0 and 32")
 	}
 	if cfg.Tests.ObjectStorage.RequestTimeoutMS < 0 {
 		errs = append(errs, "tests.object_storage.request_timeout_ms must not be negative")

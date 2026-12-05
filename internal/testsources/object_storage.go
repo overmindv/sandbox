@@ -57,6 +57,10 @@ type ObjectStorageProvider struct {
 	afterFunc            func(time.Duration, func()) cacheTimer
 	cacheMetrics         *observability.SchedulerMetrics
 	now                  func() time.Time
+	loadsMu              sync.Mutex
+	loads                map[suiteLoadKey]*suiteLoad
+	loadCount            int
+	loadChanged          chan struct{}
 }
 
 type cachedSuite struct {
@@ -69,11 +73,13 @@ type cachedSuite struct {
 
 func NewObjectStorageProvider(cfg config.ObjectStorageTestsConfig, store objectstore.Reader) *ObjectStorageProvider {
 	return &ObjectStorageProvider{
-		cfg:       cfg,
-		store:     store,
-		cache:     make(map[string]*list.Element),
-		now:       time.Now,
-		afterFunc: func(delay time.Duration, fn func()) cacheTimer { return time.AfterFunc(delay, fn) },
+		cfg:         cfg,
+		store:       store,
+		cache:       make(map[string]*list.Element),
+		loads:       make(map[suiteLoadKey]*suiteLoad),
+		loadChanged: make(chan struct{}),
+		now:         time.Now,
+		afterFunc:   func(delay time.Duration, fn func()) cacheTimer { return time.AfterFunc(delay, fn) },
 	}
 }
 
@@ -125,48 +131,52 @@ func (p *ObjectStorageProvider) Resolve(ctx context.Context, req contracts.RunRe
 		return applySuite(req, suite)
 	}
 
+	return p.resolveUncached(ctx, req, key)
+}
+
+func (p *ObjectStorageProvider) fetchSuite(ctx context.Context, key string, expectedChecksum string) (Suite, string, error) {
 	payload, err := p.store.Get(ctx, p.cfg.Bucket, key)
+	if err == nil {
+		err = ctx.Err()
+	}
 	if err != nil {
 		if errors.Is(err, objectstore.ErrTooLarge) {
-			return contracts.RunRequest{}, SourceError{Reason: "test_suite_too_large", Err: ErrSuiteTooLarge}
+			return Suite{}, "", SourceError{Reason: "test_suite_too_large", Err: ErrSuiteTooLarge}
 		}
-		return contracts.RunRequest{}, SourceError{Reason: "test_suite_fetch_failed", Retryable: true, Err: err}
+		return Suite{}, "", SourceError{Reason: "test_suite_fetch_failed", Retryable: true, Err: err}
 	}
 	if len(payload) > suiteByteLimit(p.cfg.MaxBytes) {
-		return contracts.RunRequest{}, SourceError{
+		return Suite{}, "", SourceError{
 			Reason:    "test_suite_too_large",
 			Retryable: false,
 			Err:       fmt.Errorf("%w: %d bytes exceeds %d", ErrInvalidSuite, len(payload), p.cfg.MaxBytes),
 		}
 	}
 	payloadSHA256 := SHA256Hex(payload)
-	if err := VerifySHA256(payload, req.Tests.ChecksumSHA256); err != nil {
-		return contracts.RunRequest{}, SourceError{Reason: "test_suite_checksum_mismatch", Retryable: false, Err: err}
+	if err := verifySuiteChecksum(payloadSHA256, expectedChecksum); err != nil {
+		return Suite{}, "", err
 	}
 
 	var suite Suite
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&suite); err != nil {
-		return contracts.RunRequest{}, SourceError{Reason: "test_suite_decode_failed", Retryable: false, Err: err}
+		return Suite{}, "", SourceError{Reason: "test_suite_decode_failed", Retryable: false, Err: err}
 	}
 	if !errors.Is(decoder.Decode(&struct{}{}), io.EOF) {
-		return contracts.RunRequest{}, SourceError{Reason: "test_suite_decode_failed", Err: ErrInvalidSuite}
+		return Suite{}, "", SourceError{Reason: "test_suite_decode_failed", Err: ErrInvalidSuite}
 	}
 	if err := ValidateSuiteWithOptions(suite, SuiteValidationOptions{MaxDecodedBytes: suiteByteLimit(p.cfg.MaxBytes)}); err != nil {
 		reason := "invalid_test_suite"
 		if errors.Is(err, ErrSuiteTooLarge) {
 			reason = "test_suite_too_large"
 		}
-		return contracts.RunRequest{}, SourceError{Reason: reason, Retryable: false, Err: err}
+		return Suite{}, "", SourceError{Reason: reason, Retryable: false, Err: err}
 	}
-	resolved, err := applySuite(req, suite)
-	if err != nil {
-		return contracts.RunRequest{}, err
+	if err := ctx.Err(); err != nil {
+		return Suite{}, "", SourceError{Reason: "test_suite_fetch_failed", Retryable: true, Err: err}
 	}
-
-	p.putCached(key, suite, payloadSHA256)
-	return resolved, nil
+	return suite, payloadSHA256, nil
 }
 
 func ValidateSuite(suite Suite) error {

@@ -100,6 +100,7 @@ tests:
     cache_ttl_ms: 600000
     cache_max_entries: 128
     cache_max_bytes: 33554432
+    max_concurrent_fetches: 4
     max_bytes: 1048576
     request_timeout_ms: 10000
     force_path_style: false
