@@ -88,6 +88,12 @@ This keeps both Kafka and worker memory pressure predictable.
 Cached entries are keyed by object key and still verify the requested manifest
 checksum before use. Expired entries are evicted lazily on read.
 
+После проверки checksum загруженный или кешированный набор проходит одну и ту же
+проверку `suite_id`, версии и `tests.mode`. Несовпадающий непустой режим возвращает
+неретраебельную ошибку `test_suite_mode_mismatch`; пустой режим наследуется из
+набора. Отклоненный запрос не заполняет кеш. Это относится к `pytest` / `go-test`,
+а не к режимам `graded` / `samples` и ссылкам `execution.suite`.
+
 ## Закрытые graded inputs (OVM-227)
 
 Graded использует только `execution.suite` и `sandbox.inputs.v1`: UUID suite,
