@@ -113,6 +113,8 @@ Initial environment variables:
 | `SANDBOX_TESTS_SECRET_ACCESS_KEY` | `tests.object_storage.secret_access_key` |
 | `SANDBOX_TESTS_KEY_PREFIX` | `tests.object_storage.key_prefix` |
 | `SANDBOX_TESTS_CACHE_TTL_MS` | `tests.object_storage.cache_ttl_ms` |
+| `SANDBOX_TESTS_CACHE_MAX_ENTRIES` | `tests.object_storage.cache_max_entries` |
+| `SANDBOX_TESTS_CACHE_MAX_BYTES` | `tests.object_storage.cache_max_bytes` |
 | `SANDBOX_TESTS_OBJECT_MAX_BYTES` | `tests.object_storage.max_bytes` |
 | `SANDBOX_TESTS_REQUEST_TIMEOUT_MS` | `tests.object_storage.request_timeout_ms` |
 | `SANDBOX_TESTS_FORCE_PATH_STYLE` | `tests.object_storage.force_path_style` |

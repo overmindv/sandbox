@@ -15,8 +15,12 @@ import (
 )
 
 const (
-	ConfigSchemaVersion = "sandbox.config.v1"
-	DefaultConfigFile   = "configs/local.yaml"
+	ConfigSchemaVersion         = "sandbox.config.v1"
+	DefaultConfigFile           = "configs/local.yaml"
+	DefaultTestsCacheMaxEntries = 128
+	DefaultTestsCacheMaxBytes   = 32 * 1024 * 1024
+	HardMaxTestsCacheEntries    = 4096
+	HardMaxTestsCacheBytes      = 512 * 1024 * 1024
 )
 
 var envPattern = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
@@ -186,6 +190,8 @@ type ObjectStorageTestsConfig struct {
 	SecretAccessKey  string `yaml:"secret_access_key"`
 	KeyPrefix        string `yaml:"key_prefix"`
 	CacheTTLMS       int    `yaml:"cache_ttl_ms"`
+	CacheMaxEntries  int    `yaml:"cache_max_entries"`
+	CacheMaxBytes    int    `yaml:"cache_max_bytes"`
 	MaxBytes         int    `yaml:"max_bytes"`
 	RequestTimeoutMS int    `yaml:"request_timeout_ms"`
 	ForcePathStyle   bool   `yaml:"force_path_style"`
@@ -348,6 +354,8 @@ func Default() Config {
 			ObjectStorage: ObjectStorageTestsConfig{
 				Provider:         "disabled",
 				KeyPrefix:        "sandbox-tests",
+				CacheMaxEntries:  DefaultTestsCacheMaxEntries,
+				CacheMaxBytes:    DefaultTestsCacheMaxBytes,
 				MaxBytes:         1048576,
 				RequestTimeoutMS: 10000,
 				ForcePathStyle:   true,
@@ -574,6 +582,12 @@ func applyEnvOverrides(cfg *Config) error {
 		cfg.Tests.ObjectStorage.KeyPrefix = value
 	}
 	if err := applyIntEnv("SANDBOX_TESTS_CACHE_TTL_MS", &cfg.Tests.ObjectStorage.CacheTTLMS); err != nil {
+		return err
+	}
+	if err := applyIntEnv("SANDBOX_TESTS_CACHE_MAX_ENTRIES", &cfg.Tests.ObjectStorage.CacheMaxEntries); err != nil {
+		return err
+	}
+	if err := applyIntEnv("SANDBOX_TESTS_CACHE_MAX_BYTES", &cfg.Tests.ObjectStorage.CacheMaxBytes); err != nil {
 		return err
 	}
 	if err := applyIntEnv("SANDBOX_TESTS_OBJECT_MAX_BYTES", &cfg.Tests.ObjectStorage.MaxBytes); err != nil {
@@ -880,6 +894,15 @@ func (cfg Config) Validate() error {
 	}
 	if cfg.Tests.ObjectStorage.CacheTTLMS < 0 {
 		errs = append(errs, "tests.object_storage.cache_ttl_ms must not be negative")
+	}
+	if int64(cfg.Tests.ObjectStorage.CacheTTLMS) > int64((1<<63-1)/time.Millisecond) {
+		errs = append(errs, "tests.object_storage.cache_ttl_ms exceeds duration limit")
+	}
+	if cfg.Tests.ObjectStorage.CacheMaxEntries < 0 || cfg.Tests.ObjectStorage.CacheMaxEntries > HardMaxTestsCacheEntries {
+		errs = append(errs, "tests.object_storage.cache_max_entries must be between 0 and 4096")
+	}
+	if cfg.Tests.ObjectStorage.CacheMaxBytes < 0 || cfg.Tests.ObjectStorage.CacheMaxBytes > HardMaxTestsCacheBytes {
+		errs = append(errs, "tests.object_storage.cache_max_bytes must be between 0 and 536870912")
 	}
 	if cfg.Tests.ObjectStorage.MaxBytes < 0 {
 		errs = append(errs, "tests.object_storage.max_bytes must not be negative")
