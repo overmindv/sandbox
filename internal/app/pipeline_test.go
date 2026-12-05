@@ -636,6 +636,7 @@ func TestWorkerPipelineResolvesObjectStorageTests(t *testing.T) {
 	cfg.Scheduler.Queue.EnqueueTimeoutMS = 10
 
 	testSources, suiteChecksum := objectStorageTestProvider(t)
+	cacheMetrics := observability.NewSchedulerMetrics()
 	req := validPipelineRunRequest()
 	req.Tests.Source = contracts.TestSourceObjectStorage
 	req.Tests.SuiteID = "suite-1"
@@ -670,6 +671,7 @@ func TestWorkerPipelineResolvesObjectStorageTests(t *testing.T) {
 		RunStore: store,
 		Executor: &countingExecutor{},
 		Tests:    testSources,
+		Metrics:  cacheMetrics,
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
@@ -720,6 +722,9 @@ func TestWorkerPipelineResolvesObjectStorageTests(t *testing.T) {
 	}
 	if len(tests) != 1 || tests[0].Source != string(contracts.TestSourceObjectStorage) {
 		t.Errorf("expected original object storage test snapshot, got %#v", tests)
+	}
+	if snapshot := cacheMetrics.Snapshot(); snapshot.TestCacheItems != 1 || snapshot.TestCacheBytes <= 0 {
+		t.Error("pipeline did not connect cache metrics")
 	}
 }
 
@@ -1304,11 +1309,12 @@ func objectStorageTestProvider(t *testing.T) (testsources.TestSourceProvider, st
 	}
 	return testsources.NewResolver(
 		testsources.NewObjectStorageProvider(config.ObjectStorageTestsConfig{
-			Enabled:   true,
-			Provider:  "s3",
-			Bucket:    "tests",
-			KeyPrefix: "sandbox-tests",
-			MaxBytes:  1024,
+			Enabled:    true,
+			Provider:   "s3",
+			Bucket:     "tests",
+			KeyPrefix:  "sandbox-tests",
+			MaxBytes:   1024,
+			CacheTTLMS: 60000,
 		}, store),
 	), testsources.SHA256Hex(payload)
 }

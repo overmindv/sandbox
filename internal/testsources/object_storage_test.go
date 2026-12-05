@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"overmindv/sandbox/internal/config"
@@ -87,85 +88,85 @@ func TestObjectStorageProviderResolvesSuite(t *testing.T) {
 }
 
 func TestObjectStorageProviderUsesCachePolicy(t *testing.T) {
-	store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
-	suite := validSuite()
-	payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
-	if !ok {
-		return
-	}
+	synctest.Test(t, func(t *testing.T) {
+		store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
+		suite := validSuite()
+		payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
+		if !ok {
+			return
+		}
 
-	now := time.Date(2026, 8, 19, 12, 0, 0, 0, time.UTC)
-	provider := NewObjectStorageProvider(config.ObjectStorageTestsConfig{
-		Enabled:    true,
-		Provider:   "s3",
-		Bucket:     "tests",
-		KeyPrefix:  "sandbox-tests",
-		CacheTTLMS: 60000,
-		MaxBytes:   4096,
-	}, store)
-	provider.now = func() time.Time { return now }
-	policy := provider.CachePolicy()
-	if !policy.Enabled {
-		t.Error("expected cache policy to be enabled")
-	}
-	if policy.TTL != time.Minute {
-		t.Errorf("expected cache ttl 1m, got %s", policy.TTL)
-	}
+		provider := NewObjectStorageProvider(config.ObjectStorageTestsConfig{
+			Enabled:    true,
+			Provider:   "s3",
+			Bucket:     "tests",
+			KeyPrefix:  "sandbox-tests",
+			CacheTTLMS: 60000,
+			MaxBytes:   4096,
+		}, store)
+		policy := provider.CachePolicy()
+		if !policy.Enabled {
+			t.Error("expected cache policy to be enabled")
+		}
+		if policy.TTL != time.Minute {
+			t.Errorf("expected cache ttl 1m, got %s", policy.TTL)
+		}
 
-	req := validObjectStorageRunRequest()
-	req.Tests.SuiteID = suite.SuiteID
-	req.Tests.Version = suite.Version
-	req.Tests.ChecksumSHA256 = SHA256Hex(payload)
+		req := validObjectStorageRunRequest()
+		req.Tests.SuiteID = suite.SuiteID
+		req.Tests.Version = suite.Version
+		req.Tests.ChecksumSHA256 = SHA256Hex(payload)
 
-	if _, err := provider.Resolve(context.Background(), req); err != nil {
-		t.Errorf("first resolve: %v", err)
-		return
-	}
-	if _, err := provider.Resolve(context.Background(), req); err != nil {
-		t.Errorf("second resolve: %v", err)
-		return
-	}
-	if store.getCalls != 1 {
-		t.Errorf("expected one object storage fetch with warm cache, got %d", store.getCalls)
-	}
+		if _, err := provider.Resolve(context.Background(), req); err != nil {
+			t.Errorf("first resolve: %v", err)
+			return
+		}
+		if _, err := provider.Resolve(context.Background(), req); err != nil {
+			t.Errorf("second resolve: %v", err)
+			return
+		}
+		if store.getCalls != 1 {
+			t.Errorf("expected one object storage fetch with warm cache, got %d", store.getCalls)
+		}
+	})
 }
 
 func TestObjectStorageProviderRefreshesExpiredCache(t *testing.T) {
-	store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
-	suite := validSuite()
-	payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
-	if !ok {
-		return
-	}
+	synctest.Test(t, func(t *testing.T) {
+		store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
+		suite := validSuite()
+		payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
+		if !ok {
+			return
+		}
 
-	now := time.Date(2026, 8, 19, 12, 0, 0, 0, time.UTC)
-	provider := NewObjectStorageProvider(config.ObjectStorageTestsConfig{
-		Enabled:    true,
-		Provider:   "s3",
-		Bucket:     "tests",
-		KeyPrefix:  "sandbox-tests",
-		CacheTTLMS: 1000,
-		MaxBytes:   4096,
-	}, store)
-	provider.now = func() time.Time { return now }
+		provider := NewObjectStorageProvider(config.ObjectStorageTestsConfig{
+			Enabled:    true,
+			Provider:   "s3",
+			Bucket:     "tests",
+			KeyPrefix:  "sandbox-tests",
+			CacheTTLMS: 1000,
+			MaxBytes:   4096,
+		}, store)
 
-	req := validObjectStorageRunRequest()
-	req.Tests.SuiteID = suite.SuiteID
-	req.Tests.Version = suite.Version
-	req.Tests.ChecksumSHA256 = SHA256Hex(payload)
+		req := validObjectStorageRunRequest()
+		req.Tests.SuiteID = suite.SuiteID
+		req.Tests.Version = suite.Version
+		req.Tests.ChecksumSHA256 = SHA256Hex(payload)
 
-	if _, err := provider.Resolve(context.Background(), req); err != nil {
-		t.Errorf("first resolve: %v", err)
-		return
-	}
-	now = now.Add(2 * time.Second)
-	if _, err := provider.Resolve(context.Background(), req); err != nil {
-		t.Errorf("resolve after cache expiry: %v", err)
-		return
-	}
-	if store.getCalls != 2 {
-		t.Errorf("expected cache expiry to fetch suite again, got %d fetches", store.getCalls)
-	}
+		if _, err := provider.Resolve(context.Background(), req); err != nil {
+			t.Errorf("first resolve: %v", err)
+			return
+		}
+		time.Sleep(2 * time.Second)
+		if _, err := provider.Resolve(context.Background(), req); err != nil {
+			t.Errorf("resolve after cache expiry: %v", err)
+			return
+		}
+		if store.getCalls != 2 {
+			t.Errorf("expected cache expiry to fetch suite again, got %d fetches", store.getCalls)
+		}
+	})
 }
 
 func TestObjectStorageProviderRejectsChecksumMismatch(t *testing.T) {

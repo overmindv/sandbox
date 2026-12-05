@@ -22,6 +22,7 @@ func TestMetricsServerRendersObservabilityMetrics(t *testing.T) {
 	metrics.ObserveProcessingDuration("execute", 25*time.Millisecond)
 	metrics.ObserveQueueLag("code-execution.requests.v1", 500*time.Millisecond)
 	metrics.ObserveExecutorLatency("python", 12*time.Millisecond)
+	metrics.ObserveTestCache(3, 4096, 2)
 
 	cfg := config.Default().Scheduler
 	dispatcher, err := scheduler.NewDispatcher(cfg, scheduler.JobHandlerFunc(func(context.Context, scheduler.Job) (any, error) {
@@ -36,6 +37,9 @@ func TestMetricsServerRendersObservabilityMetrics(t *testing.T) {
 	rendered := server.render()
 
 	for _, expected := range []string{
+		"sandbox_test_suite_cache_items 3",
+		"sandbox_test_suite_cache_bytes 4096",
+		"sandbox_test_suite_cache_evictions_total 2",
 		fmt.Sprintf("sandbox_scheduler_slots_capacity %d", cfg.MaxInFlight),
 		"sandbox_scheduler_execution_capacity 1",
 		"sandbox_scheduler_slots_utilization_percent 0",
@@ -50,6 +54,11 @@ func TestMetricsServerRendersObservabilityMetrics(t *testing.T) {
 	} {
 		if !strings.Contains(rendered, expected) {
 			t.Errorf("expected rendered metrics to contain %q, got:\n%s", expected, rendered)
+		}
+	}
+	for _, name := range []string{"sandbox_test_suite_cache_items", "sandbox_test_suite_cache_bytes", "sandbox_test_suite_cache_evictions_total"} {
+		if strings.Contains(rendered, name+"{") {
+			t.Error("test suite cache metrics must not have labels")
 		}
 	}
 }

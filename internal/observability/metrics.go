@@ -32,6 +32,9 @@ type SchedulerMetrics struct {
 	artifactsStored            map[string]int64
 	artifactBytes              map[string]int64
 	artifactFailures           map[string]int64
+	testCacheItems             int
+	testCacheBytes             int
+	testCacheEvictions         int64
 }
 
 type DurationStats struct {
@@ -66,6 +69,9 @@ type SchedulerMetricsSnapshot struct {
 	ArtifactsStored            map[string]int64
 	ArtifactBytes              map[string]int64
 	ArtifactFailures           map[string]int64
+	TestCacheItems             int
+	TestCacheBytes             int
+	TestCacheEvictions         int64
 }
 
 func NewSchedulerMetrics() *SchedulerMetrics {
@@ -264,6 +270,15 @@ func (m *SchedulerMetrics) IncArtifactFailure(reason string) {
 	m.inc(m.artifactFailures, reason)
 }
 
+func (m *SchedulerMetrics) ObserveTestCache(items, bytes int, evictions int64) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.testCacheItems, m.testCacheBytes, m.testCacheEvictions = items, bytes, evictions
+}
+
 func (m *SchedulerMetrics) Snapshot() SchedulerMetricsSnapshot {
 	if m == nil {
 		return SchedulerMetricsSnapshot{}
@@ -292,14 +307,17 @@ func (m *SchedulerMetrics) Snapshot() SchedulerMetricsSnapshot {
 		ExecutorLatencyByLanguage: cloneDurationStatsMap(
 			m.executorLatencyByLanguage,
 		),
-		RetriesScheduled: cloneInt64Map(m.retriesScheduled),
-		RetriesDelayed:   cloneInt64Map(m.retriesDelayed),
-		RetriesExhausted: cloneInt64Map(m.retriesExhausted),
-		DLQPublished:     cloneInt64Map(m.dlqPublished),
-		ErrorResults:     cloneInt64Map(m.errorResults),
-		ArtifactsStored:  cloneInt64Map(m.artifactsStored),
-		ArtifactBytes:    cloneInt64Map(m.artifactBytes),
-		ArtifactFailures: cloneInt64Map(m.artifactFailures),
+		RetriesScheduled:   cloneInt64Map(m.retriesScheduled),
+		RetriesDelayed:     cloneInt64Map(m.retriesDelayed),
+		RetriesExhausted:   cloneInt64Map(m.retriesExhausted),
+		DLQPublished:       cloneInt64Map(m.dlqPublished),
+		ErrorResults:       cloneInt64Map(m.errorResults),
+		ArtifactsStored:    cloneInt64Map(m.artifactsStored),
+		ArtifactBytes:      cloneInt64Map(m.artifactBytes),
+		ArtifactFailures:   cloneInt64Map(m.artifactFailures),
+		TestCacheItems:     m.testCacheItems,
+		TestCacheBytes:     m.testCacheBytes,
+		TestCacheEvictions: m.testCacheEvictions,
 	}
 }
 

@@ -2,6 +2,7 @@ package testsources
 
 import (
 	"bytes"
+	"container/list"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -16,13 +17,16 @@ import (
 	"overmindv/sandbox/internal/config"
 	"overmindv/sandbox/internal/contracts"
 	"overmindv/sandbox/internal/objectstore"
+	"overmindv/sandbox/internal/observability"
 )
 
 const SuiteSchemaVersion = "sandbox.testsuite.v1"
 
 type CachePolicy struct {
-	Enabled bool
-	TTL     time.Duration
+	Enabled    bool
+	TTL        time.Duration
+	MaxEntries int
+	MaxBytes   int
 }
 
 type SuiteValidationOptions struct {
@@ -40,14 +44,24 @@ type Suite struct {
 }
 
 type ObjectStorageProvider struct {
-	cfg   config.ObjectStorageTestsConfig
-	store objectstore.Reader
-	mu    sync.Mutex
-	cache map[string]cachedSuite
-	now   func() time.Time
+	cfg                  config.ObjectStorageTestsConfig
+	store                objectstore.Reader
+	mu                   sync.Mutex
+	cache                map[string]*list.Element
+	cacheOrder           list.List
+	cacheBytes           int
+	cacheEvictions       int64
+	cacheTimer           cacheTimer
+	cacheTimerGeneration uint64
+	cacheNextExpiry      time.Time
+	afterFunc            func(time.Duration, func()) cacheTimer
+	cacheMetrics         *observability.SchedulerMetrics
+	now                  func() time.Time
 }
 
 type cachedSuite struct {
+	key           string
+	bytes         int
 	suite         Suite
 	payloadSHA256 string
 	expiresAt     time.Time
@@ -55,18 +69,29 @@ type cachedSuite struct {
 
 func NewObjectStorageProvider(cfg config.ObjectStorageTestsConfig, store objectstore.Reader) *ObjectStorageProvider {
 	return &ObjectStorageProvider{
-		cfg:   cfg,
-		store: store,
-		cache: make(map[string]cachedSuite),
-		now:   func() time.Time { return time.Now().UTC() },
+		cfg:       cfg,
+		store:     store,
+		cache:     make(map[string]*list.Element),
+		now:       time.Now,
+		afterFunc: func(delay time.Duration, fn func()) cacheTimer { return time.AfterFunc(delay, fn) },
 	}
 }
 
 func CachePolicyFromConfig(cfg config.ObjectStorageTestsConfig) CachePolicy {
-	ttl := time.Duration(cfg.CacheTTLMS) * time.Millisecond
+	ttlMS := min(max(int64(cfg.CacheTTLMS), 0), int64((1<<63-1)/time.Millisecond))
+	ttl := time.Duration(ttlMS) * time.Millisecond
+	entries, maxBytes := cfg.CacheMaxEntries, cfg.CacheMaxBytes
+	if entries <= 0 {
+		entries = config.DefaultTestsCacheMaxEntries
+	}
+	if maxBytes <= 0 {
+		maxBytes = config.DefaultTestsCacheMaxBytes
+	}
 	return CachePolicy{
-		Enabled: ttl > 0,
-		TTL:     ttl,
+		Enabled:    ttl > 0,
+		TTL:        ttl,
+		MaxEntries: min(entries, config.HardMaxTestsCacheEntries),
+		MaxBytes:   min(maxBytes, config.HardMaxTestsCacheBytes),
 	}
 }
 
@@ -242,45 +267,6 @@ func applySuite(req contracts.RunRequest, suite Suite) (contracts.RunRequest, er
 	req.Tests.Version = ""
 	req.Tests.ChecksumSHA256 = ""
 	return req, nil
-}
-
-func (p *ObjectStorageProvider) getCached(key string, expectedChecksum string) (Suite, bool, error) {
-	policy := p.CachePolicy()
-	if !policy.Enabled {
-		return Suite{}, false, nil
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	item, ok := p.cache[key]
-	if !ok || !item.expiresAt.After(p.now()) {
-		if ok {
-			delete(p.cache, key)
-		}
-		return Suite{}, false, nil
-	}
-	expectedChecksum = strings.ToLower(strings.TrimSpace(expectedChecksum))
-	if expectedChecksum != "" && item.payloadSHA256 != expectedChecksum {
-		return Suite{}, false, SourceError{
-			Reason:    "test_suite_checksum_mismatch",
-			Retryable: false,
-			Err:       fmt.Errorf("%w: expected %s got %s", ErrChecksumMismatch, expectedChecksum, item.payloadSHA256),
-		}
-	}
-	return cloneSuite(item.suite), true, nil
-}
-
-func (p *ObjectStorageProvider) putCached(key string, suite Suite, payloadSHA256 string) {
-	policy := p.CachePolicy()
-	if !policy.Enabled {
-		return
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.cache[key] = cachedSuite{
-		suite:         cloneSuite(suite),
-		payloadSHA256: payloadSHA256,
-		expiresAt:     p.now().Add(policy.TTL),
-	}
 }
 
 func cloneSuite(suite Suite) Suite {

@@ -39,6 +39,8 @@ func TestLoadAppliesEnvOverrides(t *testing.T) {
 	t.Setenv("SANDBOX_ARTIFACTS_ROOT_DIR", ".test-artifacts")
 	t.Setenv("SANDBOX_ARTIFACTS_INLINE_MAX_BYTES", "123")
 	t.Setenv("SANDBOX_TESTS_CACHE_TTL_MS", "456")
+	t.Setenv("SANDBOX_TESTS_CACHE_MAX_ENTRIES", "7")
+	t.Setenv("SANDBOX_TESTS_CACHE_MAX_BYTES", "123456")
 
 	cfg, err := Load(filepath.Join("..", "..", "configs", "local.yaml"))
 	if err != nil {
@@ -72,6 +74,38 @@ func TestLoadAppliesEnvOverrides(t *testing.T) {
 	}
 	if cfg.Tests.ObjectStorage.CacheTTLMS != 456 {
 		t.Errorf("expected tests cache ttl env override, got %d", cfg.Tests.ObjectStorage.CacheTTLMS)
+	}
+	if cfg.Tests.ObjectStorage.CacheMaxEntries != 7 || cfg.Tests.ObjectStorage.CacheMaxBytes != 123456 {
+		t.Error("test suite cache limits did not come from environment")
+	}
+}
+
+func TestTestsCacheLimitsValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Config)
+	}{
+		{"negative entries", func(cfg *Config) { cfg.Tests.ObjectStorage.CacheMaxEntries = -1 }},
+		{"negative bytes", func(cfg *Config) { cfg.Tests.ObjectStorage.CacheMaxBytes = -1 }},
+		{"entries hard limit", func(cfg *Config) { cfg.Tests.ObjectStorage.CacheMaxEntries = HardMaxTestsCacheEntries + 1 }},
+		{"bytes hard limit", func(cfg *Config) { cfg.Tests.ObjectStorage.CacheMaxBytes = HardMaxTestsCacheBytes + 1 }},
+		{"ttl overflow", func(cfg *Config) { cfg.Tests.ObjectStorage.CacheTTLMS = int(^uint(0) >> 1) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := Default()
+			tc.mutate(&cfg)
+			if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "tests.object_storage.cache_") {
+				t.Errorf("invalid cache limit accepted: %v", err)
+			}
+		})
+	}
+	cfg := Default()
+	if cfg.Tests.ObjectStorage.CacheMaxEntries != DefaultTestsCacheMaxEntries || cfg.Tests.ObjectStorage.CacheMaxBytes != DefaultTestsCacheMaxBytes {
+		t.Error("default cache budget changed")
+	}
+	cfg.Tests.ObjectStorage.CacheMaxEntries, cfg.Tests.ObjectStorage.CacheMaxBytes = 0, 0
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("zero limits must select defaults: %v", err)
 	}
 }
 

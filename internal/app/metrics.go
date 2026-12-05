@@ -175,6 +175,12 @@ func (s *MetricsServer) render() string {
 	writeCounterMap(&b, "sandbox_artifact_bytes_stored_total", "kind", snapshot.ArtifactBytes)
 	writeHelp(&b, "sandbox_artifact_store_failures_total", "counter", "Total artifact storage failures by reason.")
 	writeCounterMap(&b, "sandbox_artifact_store_failures_total", "reason", snapshot.ArtifactFailures)
+	writeHelp(&b, "sandbox_test_suite_cache_items", "gauge", "Current cached test suite count.")
+	writeGauge(&b, "sandbox_test_suite_cache_items", snapshot.TestCacheItems)
+	writeHelp(&b, "sandbox_test_suite_cache_bytes", "gauge", "Accounted bytes retained in the test suite cache, not process RSS.")
+	writeGauge(&b, "sandbox_test_suite_cache_bytes", snapshot.TestCacheBytes)
+	writeHelp(&b, "sandbox_test_suite_cache_evictions_total", "counter", "Test suites evicted by capacity or TTL.")
+	fmt.Fprintf(&b, "sandbox_test_suite_cache_evictions_total %d\n", snapshot.TestCacheEvictions)
 	return b.String()
 }
 

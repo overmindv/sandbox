@@ -93,6 +93,8 @@ tests:
     secret_access_key: ""
     key_prefix: sandbox-tests
     cache_ttl_ms: 0
+    cache_max_entries: 128
+    cache_max_bytes: 33554432
     max_bytes: 1048576
     request_timeout_ms: 10000
     force_path_style: true

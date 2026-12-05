@@ -8,6 +8,7 @@ import (
 	"overmindv/sandbox/internal/config"
 	"overmindv/sandbox/internal/contracts"
 	"overmindv/sandbox/internal/objectstore"
+	"overmindv/sandbox/internal/observability"
 )
 
 var (
@@ -44,6 +45,10 @@ type Provider = TestSourceProvider
 type Resolver struct {
 	inline        InlineProvider
 	objectStorage *ObjectStorageProvider
+}
+
+func (r Resolver) SetCacheMetrics(metrics *observability.SchedulerMetrics) {
+	r.objectStorage.SetCacheMetrics(metrics)
 }
 
 func NewResolver(objectStorage *ObjectStorageProvider) TestSourceProvider {
