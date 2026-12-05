@@ -135,30 +135,13 @@ func (p *ObjectStorageProvider) Resolve(ctx context.Context, req contracts.RunRe
 		}
 		return contracts.RunRequest{}, SourceError{Reason: reason, Retryable: false, Err: err}
 	}
-	if suite.SuiteID != req.Tests.SuiteID {
-		return contracts.RunRequest{}, SourceError{
-			Reason:    "test_suite_id_mismatch",
-			Retryable: false,
-			Err:       fmt.Errorf("%w: requested %q got %q", ErrInvalidSuite, req.Tests.SuiteID, suite.SuiteID),
-		}
-	}
-	if req.Tests.Version != "" && suite.Version != "" && suite.Version != req.Tests.Version {
-		return contracts.RunRequest{}, SourceError{
-			Reason:    "test_suite_version_mismatch",
-			Retryable: false,
-			Err:       fmt.Errorf("%w: requested %q got %q", ErrInvalidSuite, req.Tests.Version, suite.Version),
-		}
-	}
-	if req.Tests.Mode != "" && suite.Mode != req.Tests.Mode {
-		return contracts.RunRequest{}, SourceError{
-			Reason:    "test_suite_mode_mismatch",
-			Retryable: false,
-			Err:       fmt.Errorf("%w: requested %q got %q", ErrInvalidSuite, req.Tests.Mode, suite.Mode),
-		}
+	resolved, err := applySuite(req, suite)
+	if err != nil {
+		return contracts.RunRequest{}, err
 	}
 
 	p.putCached(key, suite, payloadSHA256)
-	return applySuite(req, suite)
+	return resolved, nil
 }
 
 func ValidateSuite(suite Suite) error {
@@ -230,6 +213,27 @@ func SuiteKey(prefix string, suiteID string, version string) (string, error) {
 }
 
 func applySuite(req contracts.RunRequest, suite Suite) (contracts.RunRequest, error) {
+	if suite.SuiteID != req.Tests.SuiteID {
+		return contracts.RunRequest{}, SourceError{
+			Reason:    "test_suite_id_mismatch",
+			Retryable: false,
+			Err:       fmt.Errorf("%w: requested %q got %q", ErrInvalidSuite, req.Tests.SuiteID, suite.SuiteID),
+		}
+	}
+	if req.Tests.Version != "" && suite.Version != "" && suite.Version != req.Tests.Version {
+		return contracts.RunRequest{}, SourceError{
+			Reason:    "test_suite_version_mismatch",
+			Retryable: false,
+			Err:       fmt.Errorf("%w: requested %q got %q", ErrInvalidSuite, req.Tests.Version, suite.Version),
+		}
+	}
+	if req.Tests.Mode != "" && suite.Mode != req.Tests.Mode {
+		return contracts.RunRequest{}, SourceError{
+			Reason:    "test_suite_mode_mismatch",
+			Retryable: false,
+			Err:       fmt.Errorf("%w: requested %q got %q", ErrInvalidSuite, req.Tests.Mode, suite.Mode),
+		}
+	}
 	req.Tests.Source = contracts.TestSourceInline
 	req.Tests.Mode = suite.Mode
 	req.Tests.Entrypoint = suite.Entrypoint
