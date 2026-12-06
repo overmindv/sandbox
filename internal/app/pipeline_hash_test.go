@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"reflect"
 	"testing"
 	"time"
 
@@ -85,7 +86,7 @@ func TestWorkerPipelineRejectsChangedDuplicatePayload(t *testing.T) {
 		t.Fatal("conflicting duplicate lost its reason:", err)
 	}
 	after, found, err := store.GetAttemptResult(ctx, req.AttemptID)
-	if err != nil || !found || after.Status != before.Status || !after.CreatedAt.Equal(before.CreatedAt) {
+	if err != nil || !found || !reflect.DeepEqual(after, before) {
 		t.Error("conflicting duplicate changed the known result", err)
 	}
 }
