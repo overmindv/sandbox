@@ -4,6 +4,7 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +24,7 @@ func TestPostgresSnapshotRoundTrip(t *testing.T) {
 			t.Parallel()
 			store, _, trace := snapshotStore(t)
 			req := snapshotRequest(count)
+			req.AttemptID = StableUUID(t.Name(), rand.Text())
 			validateSnapshotRequest(t, req)
 			ctx, release, err := store.AcquireAttempt(t.Context(), req.AttemptID)
 			if err != nil {
