@@ -41,7 +41,13 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: make test
+      - name: Check component test helpers
+        run: go vet -tags component ./internal/testutil ./internal/storage ./internal/app
       - run: make ctest
+        env:
+          COMPONENT_TEST_DSN: postgres://postgres:sandbox-ci@localhost:5432/sandbox_test?sslmode=disable
+      - name: Check fixture lifecycle with one test slot
+        run: GOMAXPROCS=1 go test -race -count=1 -timeout 2m -tags component -parallel=1 ./internal/testutil
         env:
           COMPONENT_TEST_DSN: postgres://postgres:sandbox-ci@localhost:5432/sandbox_test?sslmode=disable
 

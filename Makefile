@@ -41,5 +41,5 @@ test:
 
 .PHONY: ctest
 ctest:
-	@test -n "$(COMPONENT_TEST_DSN)" || (echo "COMPONENT_TEST_DSN is required"; exit 1)
-	go test -race -tags component ./internal/storage ./internal/app -run TestPostgres
+	@test -n "$$COMPONENT_TEST_DSN" || (echo "COMPONENT_TEST_DSN is required"; exit 1)
+	go test -race -count=1 -timeout 5m -tags component ./internal/testutil ./internal/storage ./internal/app -run TestPostgres
