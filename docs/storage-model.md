@@ -47,6 +47,18 @@ snapshot, worker или сохраненный результат. Ошибка 
 Memory допускает локальный повтор после retryable failure. Это не гарантия
 повторного исполнения durable attempt: ограничения Postgres описаны ниже.
 
+## Запись snapshot в Postgres
+
+`run_files` и `run_tests` записываются параметризованными `INSERT ... VALUES`
+пакетами до 128 строк, не более 1152 параметров на запрос. При default limits
+32 исходника и 32 тестовых файла требуют одного INSERT на каждый тип snapshot.
+Пустая коллекция не отправляет SQL. `NULLIF`, JSON тестов, порядок, ключи
+и `ON CONFLICT DO NOTHING` сохраняются.
+
+Все пакеты выполняются в одной reservation-транзакции на connection текущего
+владельца попытки. Ошибка пакета, отмена context или конфликт hash откатывают
+также worker, run и предыдущие пакеты. Новых соединений на строку нет.
+
 ## Postgres vs Object Storage
 
 Postgres stores:

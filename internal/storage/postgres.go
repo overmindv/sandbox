@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -14,7 +15,10 @@ import (
 	"overmindv/sandbox/internal/contracts"
 )
 
-const postgresDriverName = "pgx"
+const (
+	postgresDriverName        = "pgx"
+	postgresSnapshotBatchSize = 128
+)
 
 type PostgresRunStore struct {
 	db  *sql.DB
@@ -849,8 +853,11 @@ func upsertRunTx(ctx context.Context, tx *sql.Tx, run RunRecord) error {
 }
 
 func insertRunFilesTx(ctx context.Context, tx *sql.Tx, files []RunFileRecord) error {
-	for _, file := range files {
-		if _, err := tx.ExecContext(ctx, `
+	for start := 0; start < len(files); start += postgresSnapshotBatchSize {
+		batch := files[start:min(start+postgresSnapshotBatchSize, len(files))]
+		var query strings.Builder
+		query.Grow(len(batch)*80 + 256)
+		query.WriteString(`
 			INSERT INTO run_files (
 				file_id,
 				run_id,
@@ -860,10 +867,19 @@ func insertRunFilesTx(ctx context.Context, tx *sql.Tx, files []RunFileRecord) er
 				object_key,
 				size_bytes,
 				created_at
-			)
-			VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7, $8)
-			ON CONFLICT (run_id, kind, path) DO NOTHING
-		`, file.FileID, file.RunID, file.Kind, file.Path, file.ContentHash, file.ObjectKey, file.SizeBytes, file.CreatedAt); err != nil {
+			) VALUES `)
+		args := make([]any, 0, len(batch)*8)
+		for i, file := range batch {
+			if i > 0 {
+				query.WriteByte(',')
+			}
+			offset := i * 8
+			fmt.Fprintf(&query, "($%d,$%d,$%d,$%d,$%d,NULLIF($%d,''),$%d,$%d)",
+				offset+1, offset+2, offset+3, offset+4, offset+5, offset+6, offset+7, offset+8)
+			args = append(args, file.FileID, file.RunID, file.Kind, file.Path, file.ContentHash, file.ObjectKey, file.SizeBytes, file.CreatedAt)
+		}
+		query.WriteString(" ON CONFLICT (run_id, kind, path) DO NOTHING")
+		if _, err := tx.ExecContext(ctx, query.String(), args...); err != nil {
 			return err
 		}
 	}
@@ -871,8 +887,11 @@ func insertRunFilesTx(ctx context.Context, tx *sql.Tx, files []RunFileRecord) er
 }
 
 func insertRunTestsTx(ctx context.Context, tx *sql.Tx, tests []RunTestRecord) error {
-	for _, test := range tests {
-		if _, err := tx.ExecContext(ctx, `
+	for start := 0; start < len(tests); start += postgresSnapshotBatchSize {
+		batch := tests[start:min(start+postgresSnapshotBatchSize, len(tests))]
+		var query strings.Builder
+		query.Grow(len(batch)*80 + 256)
+		query.WriteString(`
 			INSERT INTO run_tests (
 				run_test_id,
 				run_id,
@@ -883,10 +902,19 @@ func insertRunTestsTx(ctx context.Context, tx *sql.Tx, tests []RunTestRecord) er
 				order_index,
 				test_json,
 				created_at
-			)
-			VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6, $7, $8, $9)
-			ON CONFLICT (run_id, order_index) DO NOTHING
-		`, test.RunTestID, test.RunID, test.TestRefID, test.Name, test.Source, test.Mode, test.OrderIndex, test.TestJSON, test.CreatedAt); err != nil {
+			) VALUES `)
+		args := make([]any, 0, len(batch)*9)
+		for i, test := range batch {
+			if i > 0 {
+				query.WriteByte(',')
+			}
+			offset := i * 9
+			fmt.Fprintf(&query, "($%d,$%d,NULLIF($%d,''),$%d,$%d,$%d,$%d,$%d,$%d)",
+				offset+1, offset+2, offset+3, offset+4, offset+5, offset+6, offset+7, offset+8, offset+9)
+			args = append(args, test.RunTestID, test.RunID, test.TestRefID, test.Name, test.Source, test.Mode, test.OrderIndex, test.TestJSON, test.CreatedAt)
+		}
+		query.WriteString(" ON CONFLICT (run_id, order_index) DO NOTHING")
+		if _, err := tx.ExecContext(ctx, query.String(), args...); err != nil {
 			return err
 		}
 	}
