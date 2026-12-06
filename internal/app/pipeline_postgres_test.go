@@ -4,9 +4,7 @@ package app_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
@@ -16,6 +14,7 @@ import (
 	"overmindv/sandbox/internal/kafka"
 	"overmindv/sandbox/internal/observability"
 	"overmindv/sandbox/internal/storage"
+	"overmindv/sandbox/internal/testutil"
 )
 
 type crashProducer struct {
@@ -43,41 +42,15 @@ func (c *crashConsumer) CommitMessages(ctx context.Context, msgs ...kafka.Messag
 }
 
 func TestPostgresPipelineCrashMatrix(t *testing.T) {
-	dsn := os.Getenv("COMPONENT_TEST_DSN")
-	if dsn == "" {
-		t.Fatal("isolated COMPONENT_TEST_DSN required")
-	}
-	ctx := context.Background()
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	raw, err := os.ReadFile("../../migrations/001_init_runs.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Пакеты component запускаются параллельно на одной выделенной БД.
-	migration, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer migration.Rollback()
-	if _, err = migration.ExecContext(ctx, "SELECT pg_advisory_xact_lock(226001)"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = migration.ExecContext(ctx, string(raw)); err != nil {
-		t.Fatal(err)
-	}
-	if err = migration.Commit(); err != nil {
-		t.Fatal(err)
-	}
 	for _, stage := range []string{"before_claim", "after_claim", "after_run_before_publish", "after_publish_before_commit"} {
 		t.Run(stage, func(t *testing.T) {
+			fixture := testutil.Postgres(t)
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+			defer cancel()
 			req := validPipelineRunRequest()
 			req.SubmissionID = storage.StableUUID(t.Name(), time.Now().String())
 			req.AttemptID = storage.StableUUID(req.SubmissionID, "attempt")
-			store, err := storage.NewPostgresRunStore(ctx, config.PostgresStore{DSN: dsn})
+			store, err := storage.NewPostgresRunStore(ctx, config.PostgresStore{DSN: fixture.DSN, MaxOpenConnections: 4})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -117,7 +90,7 @@ func TestPostgresPipelineCrashMatrix(t *testing.T) {
 			err = worker.ProcessOnce(ctx)
 			if producer.fail || consumer.fail {
 				if err == nil || len(consumer.committed) != 0 {
-					t.Fatalf("failure committed: %v", err)
+					t.Fatal("failure committed:", err)
 				}
 				producer.fail = false
 				consumer.fail = false
@@ -132,17 +105,17 @@ func TestPostgresPipelineCrashMatrix(t *testing.T) {
 				expected = 0
 			}
 			if executor.Calls() != expected || len(consumer.committed) != 1 {
-				t.Fatalf("calls=%d commits=%d", executor.Calls(), len(consumer.committed))
+				t.Fatal("calls:", executor.Calls(), "commits:", len(consumer.committed))
 			}
 			known, ok, err := store.GetAttemptResult(ctx, req.AttemptID)
 			if err != nil || !ok {
-				t.Fatalf("missing durable terminal: %v", err)
+				t.Fatal("missing durable terminal:", err)
 			}
 			if stage == "after_claim" && (known.Status != contracts.StatusInternalError || known.Error.Code != "execution_interrupted") {
-				t.Fatalf("wrong orphan result: %+v", known)
+				t.Fatal("wrong orphan result:", known)
 			}
 			// Новое подключение читает тот же terminal после рестарта.
-			restarted, err := storage.NewPostgresRunStore(ctx, config.PostgresStore{DSN: dsn})
+			restarted, err := storage.NewPostgresRunStore(ctx, config.PostgresStore{DSN: fixture.DSN, MaxOpenConnections: 4})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -154,7 +127,7 @@ func TestPostgresPipelineCrashMatrix(t *testing.T) {
 			defer release()
 			replay, err := restarted.ReserveAttempt(owned, req, "restarted")
 			if err != nil || replay.State != storage.AttemptDuplicateCompleted || replay.Result.Status != known.Status {
-				t.Fatalf("replay: %+v %v", replay, err)
+				t.Fatal("replay:", replay, err)
 			}
 			if len(producer.messages) == 0 {
 				t.Fatal("no result published")
