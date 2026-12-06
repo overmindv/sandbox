@@ -32,20 +32,33 @@ type PostgresFixture struct {
 
 func Postgres(t testing.TB) *PostgresFixture {
 	t.Helper()
-	config, err := postgresConfig(os.Getenv("COMPONENT_TEST_DSN"))
+	fixture, err := openPostgres(t.Context(), os.Getenv("COMPONENT_TEST_DSN"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	t.Cleanup(func() {
+		if cleanupErr := fixture.Close(); cleanupErr != nil {
+			t.Error(cleanupErr)
+		}
+	})
+
+	return fixture
+}
+
+func openPostgres(ctx context.Context, dsn string) (*PostgresFixture, error) {
+	config, err := postgresConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
+	var token [12]byte
+	if _, randomErr := rand.Read(token[:]); randomErr != nil {
+		return nil, errors.New("create PostgreSQL fixture identifier failed")
+	}
 	admin := stdlib.OpenDB(*config)
 	admin.SetMaxOpenConns(2)
 	admin.SetMaxIdleConns(2)
-	var token [12]byte
-	if _, randomErr := rand.Read(token[:]); randomErr != nil {
-		_ = admin.Close()
-		t.Fatal("create PostgreSQL fixture identifier failed")
-	}
 	schema := "sandbox_test_" + hex.EncodeToString(token[:])
 	fixture := &PostgresFixture{
 		admin:    admin,
@@ -55,13 +68,9 @@ func Postgres(t testing.TB) *PostgresFixture {
 	quoted := pgx.Identifier{schema}.Sanitize()
 	if _, createErr := admin.ExecContext(ctx, "CREATE SCHEMA "+quoted); createErr != nil {
 		_ = admin.Close()
-		t.Fatal("create PostgreSQL test schema failed")
+
+		return nil, errors.New("create PostgreSQL test schema failed")
 	}
-	t.Cleanup(func() {
-		if cleanupErr := fixture.Close(); cleanupErr != nil {
-			t.Error(cleanupErr)
-		}
-	})
 	config.RuntimeParams["search_path"] = quoted
 	config.RuntimeParams["application_name"] = schema
 	fixture.DSN = stdlib.RegisterConnConfig(config)
@@ -70,13 +79,13 @@ func Postgres(t testing.TB) *PostgresFixture {
 	fixture.DB.SetMaxIdleConns(2)
 	raw, err := os.ReadFile(filepath.Join("..", "..", "migrations", "001_init_runs.sql"))
 	if err != nil {
-		t.Fatal("read PostgreSQL component migration failed")
+		return nil, errors.Join(errors.New("read PostgreSQL component migration failed"), fixture.Close())
 	}
-	if _, err := fixture.DB.ExecContext(ctx, string(raw)); err != nil {
-		t.Fatal("migrate PostgreSQL test schema failed")
+	if _, migrateErr := fixture.DB.ExecContext(ctx, string(raw)); migrateErr != nil {
+		return nil, errors.Join(errors.New("migrate PostgreSQL test schema failed"), fixture.Close())
 	}
 
-	return fixture
+	return fixture, nil
 }
 
 func (f *PostgresFixture) Close() error {
@@ -92,6 +101,7 @@ func (f *PostgresFixture) Close() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		quoted := pgx.Identifier{f.schema}.Sanitize()
+		// #nosec G701 -- Имя схемы создано из случайного hex и экранировано pgx.Identifier.
 		if _, err := f.admin.ExecContext(ctx, "DROP SCHEMA "+quoted+" CASCADE"); err != nil {
 			f.closeErr = errors.New("clean up PostgreSQL test schema failed")
 		}

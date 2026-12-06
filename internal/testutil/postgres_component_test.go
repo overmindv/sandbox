@@ -6,6 +6,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
+	"sync"
 	"testing"
 	"time"
 )
@@ -14,64 +16,79 @@ func TestPostgresFixturesAreIsolated(t *testing.T) {
 	t.Parallel()
 	control := Postgres(t)
 	writeCanary(t, control.DB, "control")
-	var schemas [2]string
-	ready := [2]chan struct{}{make(chan struct{}), make(chan struct{})}
-	t.Run("parallel", func(t *testing.T) {
-		for i := range 2 {
-			t.Run(string(rune('a'+i)), func(t *testing.T) {
-				t.Parallel()
-				signaled := false
-				defer func() {
-					if !signaled {
-						close(ready[i])
-					}
-				}()
-				fixture := Postgres(t)
-				schemas[i] = fixture.schema
-				writeCanary(t, fixture.DB, fixture.schema)
-				close(ready[i])
-				signaled = true
-				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-				defer cancel()
-				select {
-				case <-ready[1-i]:
-				case <-ctx.Done():
-					t.Fatal("parallel fixture did not become ready")
-				}
-				// Оба fixture остаются живы во время проверки независимых подключений.
-				first, err := sql.Open("pgx", fixture.DSN)
-				if err != nil {
-					t.Fatal("open registered fixture config failed")
-				}
-				defer func() {
-					if closeErr := first.Close(); closeErr != nil {
-						t.Error("close fixture connection failed")
-					}
-				}()
-				second, err := sql.Open("pgx", fixture.DSN)
-				if err != nil {
-					t.Fatal("open second fixture connection failed")
-				}
-				defer func() {
-					if closeErr := second.Close(); closeErr != nil {
-						t.Error("close second fixture connection failed")
-					}
-				}()
-				checkCanary(t, first, fixture.schema)
-				checkCanary(t, second, fixture.schema)
-			})
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	var results [2]struct {
+		fixture *PostgresFixture
+		err     error
+	}
+	var opened sync.WaitGroup
+	for i := range results {
+		opened.Go(func() {
+			results[i].fixture, results[i].err = openPostgres(ctx, os.Getenv("COMPONENT_TEST_DSN"))
+		})
+	}
+	opened.Wait()
+	failed := false
+	for _, result := range results {
+		if result.err != nil {
+			t.Error(result.err)
+			failed = true
+
+			continue
 		}
-	})
-	if schemas[0] == "" || schemas[0] == schemas[1] {
+		t.Cleanup(func() {
+			if cleanupErr := result.fixture.Close(); cleanupErr != nil {
+				t.Error(cleanupErr)
+			}
+		})
+	}
+	if failed {
+		return
+	}
+	if results[0].fixture.schema == results[1].fixture.schema {
 		t.Error("parallel fixtures shared a schema")
 	}
+	for _, result := range results {
+		writeCanary(t, result.fixture.DB, result.fixture.schema)
+	}
+	for _, result := range results {
+		checkRegisteredConnections(t, result.fixture)
+	}
+	for _, result := range results {
+		if cleanupErr := result.fixture.Close(); cleanupErr != nil {
+			t.Error(cleanupErr)
+		}
+	}
 	checkCanary(t, control.DB, "control")
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
 	var remaining int
-	if err := control.admin.QueryRowContext(ctx, `SELECT count(*) FROM pg_namespace WHERE nspname IN ($1, $2)`, schemas[0], schemas[1]).Scan(&remaining); err != nil || remaining != 0 {
+	if err := control.admin.QueryRowContext(ctx, `SELECT count(*) FROM pg_namespace WHERE nspname IN ($1, $2)`, results[0].fixture.schema, results[1].fixture.schema).Scan(&remaining); err != nil || remaining != 0 {
 		t.Error("parallel fixture schemas were not cleaned up", err)
 	}
+}
+
+func checkRegisteredConnections(t *testing.T, fixture *PostgresFixture) {
+	t.Helper()
+	first, err := sql.Open("pgx", fixture.DSN)
+	if err != nil {
+		t.Fatal("open registered fixture config failed")
+	}
+	defer func() {
+		if closeErr := first.Close(); closeErr != nil {
+			t.Error("close fixture connection failed")
+		}
+	}()
+	second, err := sql.Open("pgx", fixture.DSN)
+	if err != nil {
+		t.Fatal("open second fixture connection failed")
+	}
+	defer func() {
+		if closeErr := second.Close(); closeErr != nil {
+			t.Error("close second fixture connection failed")
+		}
+	}()
+	checkCanary(t, first, fixture.schema)
+	checkCanary(t, second, fixture.schema)
 }
 
 func TestPostgresFixtureCloseIsScoped(t *testing.T) {
