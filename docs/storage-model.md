@@ -37,6 +37,16 @@ safe even when a worker is restarted between storing and publishing.
 belong to physical delivery and tracing. Code, tests, limits, language, and
 business references remain part of the hash.
 
+В Memory и Postgres повторная доставка существующей попытки проверяется
+по `submission_id` и `request_hash`. Другой
+payload с тем же `attempt_id` дает `ErrAttemptConflict` и не меняет попытку,
+snapshot, worker или сохраненный результат. Ошибка вычисления hash также
+не меняет эти записи. Для одинакового запроса новый `trace_id` и `created_at`
+не мешают повторной доставке; metadata остаются частью hash.
+
+Memory допускает локальный повтор после retryable failure. Это не гарантия
+повторного исполнения durable attempt: ограничения Postgres описаны ниже.
+
 ## Postgres vs Object Storage
 
 Postgres stores:
