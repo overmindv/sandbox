@@ -57,6 +57,13 @@ func (s *MemoryRunStore) ReserveAttempt(ctx context.Context, req contracts.RunRe
 		if existing.SubmissionID != req.SubmissionID {
 			return AttemptReservation{}, ErrAttemptConflict
 		}
+		requestHash, hashErr := RequestHash(req)
+		if hashErr != nil {
+			return AttemptReservation{}, hashErr
+		}
+		if existing.RequestHash != requestHash {
+			return AttemptReservation{}, ErrAttemptConflict
+		}
 		if result, ok := s.attemptResults[req.AttemptID]; ok {
 			cloned, err := cloneRunResult(result)
 			if err != nil {
