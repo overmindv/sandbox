@@ -18,14 +18,17 @@ func TestAssemblyHeaders(t *testing.T) {
 		"oversized": func(_ []byte) []byte { return make([]byte, MaxBytes+1) },
 		"wrong signature": func(data []byte) []byte {
 			data[0x80] = 0
+
 			return data
 		},
 		"native flags": func(data []byte) []byte {
 			data[512+16] = 0x10
+
 			return data
 		},
 		"no entrypoint": func(data []byte) []byte {
 			data[512+20] = 0
+
 			return data
 		},
 		"invalid metadata": func(data []byte) []byte {

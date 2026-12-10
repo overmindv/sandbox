@@ -667,6 +667,7 @@ func TestProcessorRejectsWrongSubmissionKeyBeforeHandler(t *testing.T) {
 		producer := &fakeProducer{}
 		p := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 			called = true
+
 			return nil
 		}))
 		if err := p.ProcessOnce(context.Background()); err != nil {
@@ -754,6 +755,7 @@ func TestProcessorRetainsPendingUntilCommit(t *testing.T) {
 	calls := 0
 	p := testProcessor(t, c, &fakeProducer{}, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 		calls++
+
 		return nil
 	}))
 	if err := p.ProcessOnce(context.Background()); err == nil {

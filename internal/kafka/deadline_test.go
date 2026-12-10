@@ -17,6 +17,7 @@ func TestExpiredAttemptNeverExecutes(t *testing.T) {
 	called := false
 	p := testProcessor(t, &fakeConsumer{}, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 		called = true
+
 		return nil
 	}))
 	if err := p.ProcessMessage(context.Background(), Message{
