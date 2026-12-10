@@ -120,7 +120,7 @@ services:
       context: .
       dockerfile: deployments/docker/Dockerfile.worker
       args:
-        GO_VERSION: ${SANDBOX_GO_VERSION:-1.26}
+        GO_VERSION: ${SANDBOX_GO_VERSION:-1.27.4}
     image: ${SANDBOX_WORKER_IMAGE:-overmindv/sandbox-worker:local}
     container_name: sandbox-worker
     restart: unless-stopped

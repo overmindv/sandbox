@@ -1,26 +1,32 @@
 FROM docker.io/criyle/go-judge:v1.14.1@sha256:da459bed95efca8f322d98598fed5822379b12bf2a0f83c17b34ad55bca19b30 AS judge
 FROM docker.io/library/golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS go-runtime
 
-FROM go-runtime AS go-test-tools
+FROM docker.io/library/golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS go-service-build
+
+FROM go-runtime AS go-test2json
+RUN --network=none CGO_ENABLED=0 GOTOOLCHAIN=local GOENV=off \
+	go build -trimpath -ldflags='-s -w' -o /out/sandbox-go-test2json cmd/test2json
+
+FROM go-service-build AS go-test-tools
 
 WORKDIR /src
 COPY go.mod ./
 COPY cmd/sandbox-go-test-compile/ ./cmd/sandbox-go-test-compile/
 COPY cmd/sandbox-go-test-run/ ./cmd/sandbox-go-test-run/
 COPY internal/gotestjob/ ./internal/gotestjob/
+COPY --from=go-test2json /out/sandbox-go-test2json /out/sandbox-go-test2json
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOENV=off
 RUN --network=none go build -trimpath -ldflags='-s -w' -o /out/sandbox-go-test-compile ./cmd/sandbox-go-test-compile && \
-	go build -trimpath -ldflags='-s -w' -o /out/sandbox-go-test-run ./cmd/sandbox-go-test-run && \
-	go build -trimpath -ldflags='-s -w' -o /out/sandbox-go-test2json cmd/test2json
+	go build -trimpath -ldflags='-s -w' -o /out/sandbox-go-test-run ./cmd/sandbox-go-test-run
 
-FROM go-runtime AS judge-build
+FROM go-service-build AS judge-build
 WORKDIR /src
 COPY runtimes/gojudge/go.mod runtimes/gojudge/go.sum ./
 RUN --mount=type=cache,id=overmindv-gomod,target=/go/pkg/mod \
 	--mount=type=cache,id=overmindv-gojudge-build,target=/root/.cache/go-build \
 	CGO_ENABLED=0 GOTOOLCHAIN=local go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/go-judge github.com/criyle/go-judge/cmd/go-judge
 
-FROM go-runtime AS java-tools
+FROM go-service-build AS java-tools
 WORKDIR /src
 COPY go.mod ./
 COPY cmd/sandbox-java-compile/ ./cmd/sandbox-java-compile/
@@ -86,7 +92,7 @@ RUN set -eux; \
 	test "$(dpkg-query -W -f='${Version}' openjdk-21-jdk-headless)" = "${OPENJDK_PACKAGE_VERSION}"
 COPY --from=java-tools /out/sandbox-java-compile /usr/local/bin/
 
-FROM go-runtime AS kotlin-tools
+FROM go-service-build AS kotlin-tools
 WORKDIR /src
 COPY go.mod ./
 COPY cmd/sandbox-kotlin-compile/ ./cmd/sandbox-kotlin-compile/
@@ -122,7 +128,7 @@ COPY --from=kotlin-dist \
 	/usr/local/share/sandbox/
 COPY --from=kotlin-tools /out/sandbox-kotlin-compile /usr/local/bin/
 
-FROM go-runtime AS typescript-tools
+FROM go-service-build AS typescript-tools
 WORKDIR /src
 COPY go.mod ./
 COPY cmd/sandbox-ts-compile/ ./cmd/sandbox-ts-compile/
@@ -169,7 +175,7 @@ RUN --network=none test "$(/usr/local/share/sandbox-ts/compiler/lib/tsc --versio
 FROM mcr.microsoft.com/dotnet/sdk:10.0.404-noble@sha256:2b1e13a22e46b55117f9cdb4b38e73172de08a30370166c8227d06cdaff82473 AS csharp-sdk
 FROM mcr.microsoft.com/dotnet/runtime:10.0.15-noble@sha256:21bf94ddcec8efebe4ffa64a6bfd30fc270ee87f54277aa08210e4a1d5a0c560 AS csharp-framework
 
-FROM go-runtime AS csharp-tools
+FROM go-service-build AS csharp-tools
 WORKDIR /src
 COPY go.mod ./
 COPY cmd/sandbox-csharp-compile/ ./cmd/sandbox-csharp-compile/

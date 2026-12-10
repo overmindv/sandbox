@@ -1,6 +1,6 @@
 module overmindv/sandbox/runtimes/gojudge
 
-go 1.26.0
+go 1.27.4
 
 require (
 	github.com/criyle/go-judge v1.14.1
