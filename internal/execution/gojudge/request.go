@@ -76,7 +76,9 @@ func RequestFromExecutionCommand(command execution.ExecutionCommand) (Request, e
 			return Request{}, fmt.Errorf("copyIn path %q: %w", file.Path, err)
 		}
 		content := string(file.Content)
-		copyIn[normalized] = MemoryFile{Content: &content}
+		copyIn[normalized] = MemoryFile{
+			Content: &content,
+		}
 	}
 
 	copyOut := make([]string, 0, len(command.CopyOut))
@@ -120,9 +122,17 @@ func baseCommand(command execution.ExecutionCommand, copyIn map[string]MemoryFil
 		Args: append([]string(nil), command.Argv...),
 		Env:  environment(command.Environment),
 		Files: []FileDescriptor{
-			{Content: &stdin},
-			{Name: stdoutName, Max: command.RuntimeLimits.StdoutBytes},
-			{Name: stderrName, Max: command.RuntimeLimits.StderrBytes},
+			{
+				Content: &stdin,
+			},
+			{
+				Name: stdoutName,
+				Max:  command.RuntimeLimits.StdoutBytes,
+			},
+			{
+				Name: stderrName,
+				Max:  command.RuntimeLimits.StderrBytes,
+			},
 		},
 		CPULimit:        millisToNanos(command.RuntimeLimits.CPUms),
 		ClockLimit:      millisToNanos(command.RuntimeLimits.WallMS),
@@ -158,6 +168,7 @@ func environment(values map[string]string) []string {
 	for _, key := range keys {
 		env = append(env, key+"="+merged[key])
 	}
+
 	return env
 }
 
@@ -165,6 +176,7 @@ func millisToNanos(value int) int64 {
 	if value <= 0 {
 		return 0
 	}
+
 	return int64(value) * 1000 * 1000
 }
 
@@ -172,5 +184,6 @@ func optionalCopyOut(path string) string {
 	if strings.HasSuffix(path, "?") {
 		return path
 	}
+
 	return path + "?"
 }

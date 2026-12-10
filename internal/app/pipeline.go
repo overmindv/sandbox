@@ -55,6 +55,7 @@ func (h requestExecutor) HandleJob(ctx context.Context, job scheduler.Job) (any,
 	if h.metrics != nil {
 		h.metrics.ObserveExecutorLatency(command.Language.ID, time.Since(startedAt))
 	}
+
 	return result, err
 }
 
@@ -127,7 +128,10 @@ func newPipeline(cfg config.Config, logger *observability.Logger, deps WorkerDep
 	tracer := observability.NewTracer(cfg.Observability.TracingEnabled, logger)
 	audit := observability.NewAuditLogger(cfg.Observability.AuditEnabled, logger)
 
-	dispatcher, err := scheduler.NewDispatcher(cfg.Scheduler, requestExecutor{executor: executor, metrics: metrics}, metrics, logger, scheduler.ExecutorHealthFunc(executor.Healthy))
+	dispatcher, err := scheduler.NewDispatcher(cfg.Scheduler, requestExecutor{
+		executor: executor,
+		metrics:  metrics,
+	}, metrics, logger, scheduler.ExecutorHealthFunc(executor.Healthy))
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("create scheduler dispatcher: %w", err)
 	}
@@ -216,6 +220,7 @@ func executorFromConfig(cfg config.ExecutorConfig) (execution.Executor, error) {
 		if goJudgeConfig.RequestTimeoutMS <= 0 {
 			goJudgeConfig.RequestTimeoutMS = cfg.ClientTimeoutMS
 		}
+
 		return gojudge.NewExecutor(goJudgeConfig)
 	default:
 		return nil, fmt.Errorf("unsupported executor type %q for worker pipeline", cfg.Type)
@@ -231,15 +236,18 @@ func (p requestPipeline) HandleRunRequest(ctx context.Context, envelope kafka.Me
 	switch reservation.State {
 	case storage.AttemptDuplicateCompleted:
 		p.logger.Info(ctx, "duplicate attempt result found, republishing known result", "attempt_id", req.AttemptID, "submission_id", req.SubmissionID)
+
 		return p.publishResult(ctx, reservation.Result)
 	case storage.AttemptDuplicateRunning:
 		if _, durable := p.store.(storage.AttemptFencer); durable {
 			// Lock уже принадлежит нам: прежнее выполнение оборвалось. Тот же attempt не запускаем вновь.
 			result := execution.RunResultFromExecution(req, execution.InternalErrorResult("execution interrupted", false), execution.ResultTimingInput{}, p.workerID)
 			result.Error.Code = "execution_interrupted"
+
 			return p.completeAndPublish(ctx, result)
 		}
 		p.logger.Warn(ctx, "duplicate attempt is already running", "attempt_id", req.AttemptID, "submission_id", req.SubmissionID)
+
 		return kafka.NewRetryableProcessingError(kafka.ErrorClassInfra, "attempt_in_progress", storage.ErrAttemptInProgress, false)
 	case storage.AttemptReserved:
 	default:
@@ -263,6 +271,7 @@ func (p requestPipeline) HandleRunRequest(ctx context.Context, envelope kafka.Me
 		resolved, err := p.tests.Resolve(ctx, req)
 		if err != nil {
 			finishPrepare(err, "stage", "test_source")
+
 			return p.handleTestSourceError(ctx, req, err)
 		}
 		req = resolved
@@ -271,6 +280,7 @@ func (p requestPipeline) HandleRunRequest(ctx context.Context, envelope kafka.Me
 				p.audit.SecurityReject(ctx, "request_rejected", err, "attempt_id", req.AttemptID, "submission_id", req.SubmissionID)
 			}
 			finishPrepare(err, "stage", "security")
+
 			return p.completeInvalidRequest(ctx, req, "invalid_request", err)
 		}
 	}
@@ -290,6 +300,7 @@ func (p requestPipeline) HandleRunRequest(ctx context.Context, envelope kafka.Me
 		if result.Error != nil {
 			result.Error.Code = code
 		}
+
 		return p.completeAndPublish(ctx, result)
 	}
 	finishPrepare(nil, "stage", "language")
@@ -332,6 +343,7 @@ func (p requestPipeline) HandleRunRequest(ctx context.Context, envelope kafka.Me
 		QueueTime: jobResult.QueueTime,
 		RunTime:   jobResult.RunTime,
 	}, p.workerID)
+
 	return p.completeAndPublish(ctx, result)
 }
 
@@ -341,11 +353,13 @@ func (p requestPipeline) handleTestSourceError(ctx context.Context, req contract
 		if sourceErr.Retryable {
 			return kafka.NewRetryableProcessingError(kafka.ErrorClassInfra, sourceErr.Reason, err, true)
 		}
+
 		return p.completeInvalidRequest(ctx, req, sourceErr.Reason, err)
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
+
 	return kafka.NewRetryableProcessingError(kafka.ErrorClassInfra, "test_source_load_failed", err, true)
 }
 
@@ -355,6 +369,7 @@ func (p requestPipeline) completeInvalidRequest(ctx context.Context, req contrac
 	if result.Error != nil {
 		result.Error.Code = code
 	}
+
 	return p.completeAndPublish(ctx, result)
 }
 
@@ -370,6 +385,7 @@ func (p requestPipeline) completeAndPublish(ctx context.Context, result contract
 			if p.metrics != nil {
 				p.metrics.IncArtifactFailure("result_logs")
 			}
+
 			return kafka.NewRetryableProcessingError(kafka.ErrorClassInfra, "artifact_store_failed", err, true)
 		}
 		p.recordArtifactMetrics(result.Logs, processed.Logs)
@@ -391,6 +407,7 @@ func (p requestPipeline) completeAndPublish(ctx context.Context, result contract
 	if err := p.publishResult(ctx, result); err != nil {
 		return kafka.NewRetryableProcessingError(kafka.ErrorClassInfra, "result_publish_failed", err, false)
 	}
+
 	return nil
 }
 
@@ -416,6 +433,7 @@ func (p requestPipeline) publishResult(ctx context.Context, result contracts.Run
 			p.metrics.ObserveProcessingDuration("publish", time.Since(publishStartedAt))
 			p.metrics.IncMessageFailure("result_message_build_failed")
 		}
+
 		return err
 	}
 	err = p.producer.WriteMessages(publishCtx, msg)
@@ -430,6 +448,7 @@ func (p requestPipeline) publishResult(ctx context.Context, result contracts.Run
 			p.metrics.IncResultLanguage(result.Language.ID)
 		}
 	}
+
 	return err
 }
 
@@ -438,6 +457,7 @@ func applyOutputPolicy(result execution.ExecutionResult, policy security.Policy)
 	result.Stdout = stdout
 	result.Stderr = stderr
 	result.LogsTruncated = result.LogsTruncated || truncated
+
 	return result
 }
 
@@ -456,5 +476,6 @@ func (p requestPipeline) startSpan(ctx context.Context, name string, attrs ...an
 	if p.tracer == nil {
 		return ctx, func(error, ...any) {}
 	}
+
 	return p.tracer.Start(ctx, name, attrs...)
 }

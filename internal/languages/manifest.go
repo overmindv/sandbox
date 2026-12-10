@@ -38,6 +38,7 @@ func LoadManifest(path string) (config.LanguageRegistryConfig, error) {
 	if err := ValidateManifest(manifest); err != nil {
 		return config.LanguageRegistryConfig{}, err
 	}
+
 	return manifest, nil
 }
 
@@ -104,6 +105,7 @@ func ValidateManifest(manifest config.LanguageRegistryConfig) error {
 			return fmt.Errorf("language %q must define exactly one default version", language.ID)
 		}
 	}
+
 	return nil
 }
 
@@ -131,5 +133,6 @@ func resolveManifestPath(path string) (string, error) {
 		}
 		current = parent
 	}
+
 	return "", fmt.Errorf("language manifest %q not found", path)
 }

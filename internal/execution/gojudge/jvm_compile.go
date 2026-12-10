@@ -14,15 +14,25 @@ import (
 const javaCompileWall = 15 * time.Second
 
 type jvmCompileLimits struct {
-	cpuMS, memoryMiB int
-	wall             time.Duration
+	cpuMS     int
+	memoryMiB int
+	wall      time.Duration
 }
 
 func compileLimitsForJVM(adapter jvm.Adapter) jvmCompileLimits {
 	if adapter.Name() == jvm.KotlinName {
-		return jvmCompileLimits{cpuMS: 18000, memoryMiB: 768, wall: 30 * time.Second}
+		return jvmCompileLimits{
+			cpuMS:     18000,
+			memoryMiB: 768,
+			wall:      30 * time.Second,
+		}
 	}
-	return jvmCompileLimits{cpuMS: 8000, memoryMiB: 512, wall: javaCompileWall}
+
+	return jvmCompileLimits{
+		cpuMS:     8000,
+		memoryMiB: 512,
+		wall:      javaCompileWall,
+	}
 }
 
 func (l jvmCompileLimits) budget() time.Duration {
@@ -47,6 +57,7 @@ func (e *Executor) executeCompiledJVM(ctx context.Context, adapter jvm.Adapter, 
 	if limit := command.RuntimeLimits.WorkspaceBytes; limit > 0 && int64(len(archive)) > limit {
 		return jvmArchiveLimitResult(adapter, execution.ExecutionResult{}), nil
 	}
+
 	return e.runCompiledArtifact(ctx, compileCtx, command, run, adapter.ArchiveName(), command.Argv, nil,
 		func(ctx context.Context, runner *Client) (string, error) {
 			return runner.putNamedArtifact(ctx, adapter.ArchiveName(), archive)
@@ -61,15 +72,22 @@ func (e *Executor) buildJVM(ctx context.Context, adapter jvm.Adapter, command ex
 		Argv:        command.CompileArgv,
 		Environment: map[string]string{"LC_ALL": "C.UTF-8"},
 		RuntimeLimits: execution.RuntimeLimits{
-			CPUms: limits.cpuMS, WallMS: int(limits.wall / time.Millisecond), MemoryBytes: int64(limits.memoryMiB) << 20,
-			PIDs: 48, StdoutBytes: min(32768, command.RuntimeLimits.StdoutBytes), StderrBytes: min(32768, command.RuntimeLimits.StderrBytes),
+			CPUms:       limits.cpuMS,
+			WallMS:      int(limits.wall / time.Millisecond),
+			MemoryBytes: int64(limits.memoryMiB) << 20,
+			PIDs:        48,
+			StdoutBytes: min(32768, command.RuntimeLimits.StdoutBytes),
+			StderrBytes: min(32768, command.RuntimeLimits.StderrBytes),
 		},
 	}
 	cmd := baseCommand(build, input, nil, javaclass.MaxBytes, "")
 	cmd.CopyOutCached = []string{optionalCopyOut(adapter.ArchiveName())}
 	compiler, closeCompiler := e.compiler.fileSession()
 	defer closeCompiler()
-	res, err := compiler.Run(ctx, Request{RequestID: id, Cmd: []Command{cmd}})
+	res, err := compiler.Run(ctx, Request{
+		RequestID: id,
+		Cmd:       []Command{cmd},
+	})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -87,6 +105,7 @@ func (e *Executor) buildJVM(ctx context.Context, adapter jvm.Adapter, command ex
 		if javaclass.ValidateArchive(data, main) != nil {
 			return nil, nil, ErrProtocol
 		}
+
 		return data, nil, nil
 	case StatusFileError, StatusInternalError:
 		return nil, nil, fmt.Errorf("%w: %s compiler could not run", ErrInfrastructure, adapter.Label())
@@ -103,6 +122,7 @@ func (e *Executor) buildJVM(ctx context.Context, adapter jvm.Adapter, command ex
 		default:
 			return nil, nil, fmt.Errorf("%w: %s compiler could not prepare class archive", ErrInfrastructure, adapter.Label())
 		}
+
 		return nil, &verdict, nil
 	}
 }

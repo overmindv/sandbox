@@ -16,6 +16,7 @@ func TestRequestFromExecutionCommandMapsCopyInCollectorsAndLimits(t *testing.T) 
 	request, err := RequestFromExecutionCommand(command)
 	if err != nil {
 		t.Errorf("map request: %v", err)
+
 		return
 	}
 
@@ -24,6 +25,7 @@ func TestRequestFromExecutionCommandMapsCopyInCollectorsAndLimits(t *testing.T) 
 	}
 	if len(request.Cmd) != 1 {
 		t.Errorf("expected one go-judge command, got %d", len(request.Cmd))
+
 		return
 	}
 
@@ -112,6 +114,7 @@ func TestRequestFromExecutionCommandRequiresHardRuntimeLimits(t *testing.T) {
 	_, err := RequestFromExecutionCommand(command)
 	if err == nil {
 		t.Error("expected missing pid limit to be rejected")
+
 		return
 	}
 
@@ -130,6 +133,7 @@ func containsEnv(values []string, prefix string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -139,6 +143,7 @@ func containsString(values []string, target string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -146,8 +151,11 @@ func validGoJudgeCommand() execution.ExecutionCommand {
 	return execution.ExecutionCommand{
 		ID:        "22222222-2222-4222-8222-222222222222",
 		AttemptID: "22222222-2222-4222-8222-222222222222",
-		Language:  contracts.LanguageSpec{ID: "python", Version: "3.12"},
-		Adapter:   "python",
+		Language: contracts.LanguageSpec{
+			ID:      "python",
+			Version: "3.12",
+		},
+		Adapter: "python",
 		Argv: []string{
 			"python3",
 			"-m",

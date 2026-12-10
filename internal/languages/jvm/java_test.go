@@ -68,6 +68,7 @@ func TestManifestKeepsJavaDisabled(t *testing.T) {
 				language.Versions[0].Version != "21" || len(language.Versions[0].TestModes) != 0 {
 				t.Error("unexpected Java profile", language)
 			}
+
 			return
 		}
 	}
@@ -76,15 +77,31 @@ func TestManifestKeepsJavaDisabled(t *testing.T) {
 
 func javaRequest() (contracts.RunRequest, languages.ResolvedLanguage) {
 	return contracts.RunRequest{
-			Code: contracts.CodeSpec{
-				Files: []contracts.SourceFile{
-					{Path: "pkg/Main.java", ContentB64: base64.StdEncoding.EncodeToString([]byte("package pkg; class Main {}"))},
-					{Path: "pkg/Helper.java", ContentB64: base64.StdEncoding.EncodeToString([]byte("package pkg; class Helper {}"))},
+		Code: contracts.CodeSpec{
+			Files: []contracts.SourceFile{
+				{
+					Path:       "pkg/Main.java",
+					ContentB64: base64.StdEncoding.EncodeToString([]byte("package pkg; class Main {}")),
+				},
+				{
+					Path:       "pkg/Helper.java",
+					ContentB64: base64.StdEncoding.EncodeToString([]byte("package pkg; class Helper {}")),
 				},
 			},
-			Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"first", "second"}},
-			Limits:    contracts.Limits{MemoryMB: 128, PIDs: 32},
-		}, languages.ResolvedLanguage{Version: config.LanguageVersionConfig{
-			FilePolicy: config.LanguageFilePolicy{DefaultEntrypoint: "pkg/Main.java"},
-		}}
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{"first", "second"},
+		},
+		Limits: contracts.Limits{
+			MemoryMB: 128,
+			PIDs:     32,
+		},
+	}, languages.ResolvedLanguage{
+		Version: config.LanguageVersionConfig{
+			FilePolicy: config.LanguageFilePolicy{
+				DefaultEntrypoint: "pkg/Main.java",
+			},
+		},
+	}
 }

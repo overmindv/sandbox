@@ -48,6 +48,7 @@ func readGoTestBundle(data []byte) ([]goTestPackage, error) {
 			if !errors.Is(err, io.EOF) || source.Len() != 0 {
 				return nil, ErrProtocol
 			}
+
 			return packages, nil
 		}
 		if len(binaries) >= gotestjob.MaxPackages || entry.Name != gotestjob.BinaryName(len(binaries)) ||
@@ -84,8 +85,12 @@ func readGoTestIndex(content []byte, binaries [][]byte) ([]goTestPackage, error)
 		}
 		dirs[item.Dir] = struct{}{}
 		names[item.ImportPath] = struct{}{}
-		packages = append(packages, goTestPackage{Package: item, binary: binaries[i]})
+		packages = append(packages, goTestPackage{
+			Package: item,
+			binary:  binaries[i],
+		})
 	}
+
 	return packages, nil
 }
 

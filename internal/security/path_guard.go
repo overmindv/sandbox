@@ -55,11 +55,13 @@ func NormalizeRelativePath(value string, policy Policy) (string, error) {
 	if normalized == "." || normalized == ".." || strings.HasPrefix(normalized, "../") {
 		return "", violation(CodePathTraversal, "path", "path escapes the workspace")
 	}
+
 	return normalized, nil
 }
 
 func ValidateWorkspacePath(value string, policy Policy) error {
 	_, err := NormalizeRelativePath(value, policy)
+
 	return err
 }
 
@@ -68,6 +70,7 @@ func ValidateCopyOutPath(value string, policy Policy) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	return normalized, nil
 }
 
@@ -81,6 +84,7 @@ func isAbsolutePath(value string) bool {
 	if strings.HasPrefix(value, "//") {
 		return true
 	}
+
 	return false
 }
 
@@ -90,5 +94,6 @@ func containsControl(value string) bool {
 			return true
 		}
 	}
+
 	return false
 }

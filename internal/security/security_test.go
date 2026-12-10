@@ -17,14 +17,46 @@ func TestNormalizeRelativePathRejectsUnsafePaths(t *testing.T) {
 		path string
 		code string
 	}{
-		{name: "parent segment", path: "../solution.py", code: CodePathTraversal},
-		{name: "absolute posix", path: "/workspace/solution.py", code: CodeAbsolutePath},
-		{name: "windows drive", path: "C:/tmp/solution.py", code: CodeAbsolutePath},
-		{name: "backslash", path: `dir\solution.py`, code: CodeUnsafeFilename},
-		{name: "empty segment", path: "dir//solution.py", code: CodeUnsafeFilename},
-		{name: "current segment", path: "dir/./solution.py", code: CodeUnsafeFilename},
-		{name: "shell metacharacter", path: "solution.py;rm", code: CodeUnsafeFilename},
-		{name: "percent encoded traversal", path: "%2e%2e/solution.py", code: CodeUnsafeFilename},
+		{
+			name: "parent segment",
+			path: "../solution.py",
+			code: CodePathTraversal,
+		},
+		{
+			name: "absolute posix",
+			path: "/workspace/solution.py",
+			code: CodeAbsolutePath,
+		},
+		{
+			name: "windows drive",
+			path: "C:/tmp/solution.py",
+			code: CodeAbsolutePath,
+		},
+		{
+			name: "backslash",
+			path: `dir\solution.py`,
+			code: CodeUnsafeFilename,
+		},
+		{
+			name: "empty segment",
+			path: "dir//solution.py",
+			code: CodeUnsafeFilename,
+		},
+		{
+			name: "current segment",
+			path: "dir/./solution.py",
+			code: CodeUnsafeFilename,
+		},
+		{
+			name: "shell metacharacter",
+			path: "solution.py;rm",
+			code: CodeUnsafeFilename,
+		},
+		{
+			name: "percent encoded traversal",
+			path: "%2e%2e/solution.py",
+			code: CodeUnsafeFilename,
+		},
 	}
 
 	for _, tt := range tests {
@@ -101,9 +133,21 @@ func TestArchiveGuardRejectsExtensionAndMagic(t *testing.T) {
 		path    string
 		content []byte
 	}{
-		{name: "zip extension", path: "solution.zip", content: []byte("plain")},
-		{name: "zip magic", path: "solution.py", content: []byte{'P', 'K', 0x03, 0x04, 'x'}},
-		{name: "tar magic", path: "solution.py", content: tarHeader()},
+		{
+			name:    "zip extension",
+			path:    "solution.zip",
+			content: []byte("plain"),
+		},
+		{
+			name:    "zip magic",
+			path:    "solution.py",
+			content: []byte{'P', 'K', 0x03, 0x04, 'x'},
+		},
+		{
+			name:    "tar magic",
+			path:    "solution.py",
+			content: tarHeader(),
+		},
 	}
 
 	for _, tt := range tests {
@@ -185,7 +229,10 @@ func validSecurityRunRequest() contracts.RunRequest {
 		Code: contracts.CodeSpec{
 			Entrypoint: "solution.py",
 			Files: []contracts.SourceFile{
-				{Path: "solution.py", ContentB64: encodeSecurityFixture("def add(a, b):\n    return a + b\n")},
+				{
+					Path:       "solution.py",
+					ContentB64: encodeSecurityFixture("def add(a, b):\n    return a + b\n"),
+				},
 			},
 		},
 		Tests: contracts.TestSpec{
@@ -193,7 +240,10 @@ func validSecurityRunRequest() contracts.RunRequest {
 			Source:     contracts.TestSourceInline,
 			Entrypoint: "test_solution.py",
 			Files: []contracts.SourceFile{
-				{Path: "test_solution.py", ContentB64: encodeSecurityFixture("from solution import add\n")},
+				{
+					Path:       "test_solution.py",
+					ContentB64: encodeSecurityFixture("from solution import add\n"),
+				},
 			},
 		},
 		Limits: contracts.Limits{
@@ -217,16 +267,19 @@ func encodeSecurityFixture(value string) string {
 func policyWith(update func(*Policy)) Policy {
 	policy := DefaultPolicy()
 	update(&policy)
+
 	return policy
 }
 
 func hasViolationCode(err error, code string) bool {
 	var violationErr ViolationError
+
 	return errors.As(err, &violationErr) && violationErr.Code == code
 }
 
 func tarHeader() []byte {
 	content := []byte(strings.Repeat("\x00", 512))
 	copy(content[257:262], "ustar")
+
 	return content
 }

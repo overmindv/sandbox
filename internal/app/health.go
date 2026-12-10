@@ -81,12 +81,14 @@ func (s *HealthServer) Start(ctx context.Context) error {
 	go func() {
 		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			s.errCh <- err
+
 			return
 		}
 		s.errCh <- nil
 	}()
 
 	s.logger.Info(ctx, "health server started", "addr", listener.Addr().String())
+
 	return nil
 }
 
@@ -106,6 +108,7 @@ func (s *HealthServer) Shutdown(ctx context.Context) error {
 		}
 	default:
 	}
+
 	return err
 }
 
@@ -115,6 +118,7 @@ func (s *HealthServer) Addr() string {
 	if s.listener == nil {
 		return ""
 	}
+
 	return s.listener.Addr().String()
 }
 
@@ -139,6 +143,7 @@ func (s *HealthServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 func (s *HealthServer) handleReady(w http.ResponseWriter, r *http.Request) {
 	if !s.state.Ready() {
 		s.writeStatus(w, r, http.StatusServiceUnavailable, "not_ready")
+
 		return
 	}
 	s.writeStatus(w, r, http.StatusOK, "ready")

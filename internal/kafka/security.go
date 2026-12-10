@@ -34,6 +34,7 @@ func NewClients(cfg config.KafkaConfig) (*KafkaConsumer, *KafkaProducer, error) 
 	if err != nil {
 		return nil, nil, fmt.Errorf("configure kafka reader: %w", err)
 	}
+
 	return consumer, newProducer(cfg, security), nil
 }
 
@@ -46,7 +47,11 @@ func newConnectionSecurity(cfg config.KafkaSecurityConfig) (connectionSecurity, 
 	}
 
 	// kafka-go sets ServerName from each broker address, including advertised addresses.
-	out := connectionSecurity{tls: &tls.Config{MinVersion: tls.VersionTLS12}}
+	out := connectionSecurity{
+		tls: &tls.Config{
+			MinVersion: tls.VersionTLS12,
+		},
+	}
 	if cfg.CAFile != "" {
 		pem, err := readKafkaFile(cfg.CAFile, "CA", maxKafkaPEMBytes)
 		if err != nil {
@@ -91,6 +96,7 @@ func newConnectionSecurity(cfg config.KafkaSecurityConfig) (connectionSecurity, 
 			return connectionSecurity{}, errors.New("kafka SCRAM credentials are invalid")
 		}
 	}
+
 	return out, nil
 }
 
@@ -112,6 +118,7 @@ func readKafkaFile(path, kind string, limit int64) ([]byte, error) {
 	if err != nil || len(data) == 0 || int64(len(data)) > limit {
 		return nil, fmt.Errorf("cannot read bounded kafka %s file", kind)
 	}
+
 	return data, nil
 }
 
@@ -127,5 +134,6 @@ func readKafkaCredential(path, kind string) (string, error) {
 	if strings.TrimSpace(value) == "" || strings.ContainsAny(value, "\r\n\x00") {
 		return "", fmt.Errorf("kafka %s file must contain one non-empty line", kind)
 	}
+
 	return value, nil
 }

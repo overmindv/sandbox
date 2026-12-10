@@ -32,6 +32,7 @@ func RedactDeadLetter(value RunDeadLetter) RunDeadLetter {
 	value.OriginalPayloadB64 = nil
 	value.TraceID = ""
 	value.Message = "processing failed"
+
 	return value
 }
 
@@ -40,5 +41,6 @@ func SafeUUID(value string) string {
 	if uuidPattern.MatchString(value) {
 		return value
 	}
+
 	return ""
 }

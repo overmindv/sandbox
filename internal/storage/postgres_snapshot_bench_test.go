@@ -119,7 +119,11 @@ func snapshotStore(t testing.TB) (*PostgresRunStore, *testutil.PostgresFixture, 
 	pgConfig.Tracer = trace
 	dsn := stdlib.RegisterConnConfig(pgConfig)
 	t.Cleanup(func() { stdlib.UnregisterConnConfig(dsn) })
-	store, err := NewPostgresRunStore(t.Context(), config.PostgresStore{DSN: dsn, MaxOpenConnections: 4, MaxIdleConnections: 2})
+	store, err := NewPostgresRunStore(t.Context(), config.PostgresStore{
+		DSN:                dsn,
+		MaxOpenConnections: 4,
+		MaxIdleConnections: 2,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,23 +144,38 @@ func snapshotRequest(count int) contracts.RunRequest {
 		AttemptID:     StableUUID("snapshot", "attempt"),
 		UserID:        StableUUID("snapshot", "user"),
 		TaskID:        StableUUID("snapshot", "task"),
-		Language:      contracts.LanguageSpec{ID: "python", Version: "3.12"},
-		Code:          contracts.CodeSpec{Entrypoint: "part_00.py"},
+		Language: contracts.LanguageSpec{
+			ID:      "python",
+			Version: "3.12",
+		},
+		Code: contracts.CodeSpec{
+			Entrypoint: "part_00.py",
+		},
 		Tests: contracts.TestSpec{
-			Mode: contracts.TestModePytest, Source: contracts.TestSourceInline, Entrypoint: "test_00.py",
+			Mode:       contracts.TestModePytest,
+			Source:     contracts.TestSourceInline,
+			Entrypoint: "test_00.py",
 		},
 		Limits: contracts.Limits{
-			CPUms: 1000, Wallms: 3000, MemoryMB: 128, PIDs: 16,
-			StdoutBytes: 65536, StderrBytes: 65536, WorkspaceBytes: 8 << 20,
+			CPUms:          1000,
+			Wallms:         3000,
+			MemoryMB:       128,
+			PIDs:           16,
+			StdoutBytes:    65536,
+			StderrBytes:    65536,
+			WorkspaceBytes: 8 << 20,
 		},
-		TraceID: "snapshot-trace", CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		TraceID:   "snapshot-trace",
+		CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 	}
 	for i := range count {
 		req.Code.Files = append(req.Code.Files, contracts.SourceFile{
-			Path: fmt.Sprintf("part_%02d.py", i), ContentB64: base64.StdEncoding.EncodeToString([]byte("pass\n")),
+			Path:       fmt.Sprintf("part_%02d.py", i),
+			ContentB64: base64.StdEncoding.EncodeToString([]byte("pass\n")),
 		})
 		req.Tests.Files = append(req.Tests.Files, contracts.SourceFile{
-			Path: fmt.Sprintf("test_%02d.py", i), ContentB64: base64.StdEncoding.EncodeToString([]byte("assert True\n")),
+			Path:       fmt.Sprintf("test_%02d.py", i),
+			ContentB64: base64.StdEncoding.EncodeToString([]byte("assert True\n")),
 		})
 	}
 

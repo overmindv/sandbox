@@ -41,6 +41,7 @@ func NewProcessingError(class ErrorClass, reason string, cause error, retryable 
 	if reason == "" {
 		reason = "processing_error"
 	}
+
 	return ProcessingError{
 		Class:     class,
 		Reason:    reason,
@@ -52,6 +53,7 @@ func NewProcessingError(class ErrorClass, reason string, cause error, retryable 
 func NewRetryableProcessingError(class ErrorClass, reason string, cause error, releaseAttempt bool) ProcessingError {
 	err := NewProcessingError(class, reason, cause, true)
 	err.ReleaseAttempt = releaseAttempt
+
 	return err
 }
 
@@ -59,6 +61,7 @@ func (e ProcessingError) Error() string {
 	if e.Cause == nil {
 		return e.Reason
 	}
+
 	return fmt.Sprintf("%s: %v", e.Reason, e.Cause)
 }
 
@@ -75,11 +78,21 @@ type RetryDecision struct {
 }
 
 func NonRetryable(reason string) RetryDecision {
-	return RetryDecision{Class: ErrorClassUser, Retryable: false, Reason: reason, Message: reason}
+	return RetryDecision{
+		Class:     ErrorClassUser,
+		Retryable: false,
+		Reason:    reason,
+		Message:   reason,
+	}
 }
 
 func Retryable(reason string) RetryDecision {
-	return RetryDecision{Class: ErrorClassInfra, Retryable: true, Reason: reason, Message: reason}
+	return RetryDecision{
+		Class:     ErrorClassInfra,
+		Retryable: true,
+		Reason:    reason,
+		Message:   reason,
+	}
 }
 
 type RetryPolicy struct {
@@ -100,6 +113,7 @@ func RetryPolicyFromConfig(cfg config.KafkaRetryConfig) RetryPolicy {
 		BackoffMultiplier:  cfg.BackoffMultiplier,
 		EarlyRetrySleepCap: time.Duration(cfg.EarlyRetrySleepCapMS) * time.Millisecond,
 	}
+
 	return policy.Normalize()
 }
 
@@ -131,6 +145,7 @@ func (p RetryPolicy) Normalize() RetryPolicy {
 	if p.EarlyRetrySleepCap < 0 {
 		p.EarlyRetrySleepCap = 0
 	}
+
 	return p
 }
 
@@ -138,11 +153,13 @@ func (p RetryPolicy) HandlingAttempt(retryCount int) int {
 	if retryCount < 0 {
 		retryCount = 0
 	}
+
 	return retryCount + 1
 }
 
 func (p RetryPolicy) Exhausted(retryCount int) bool {
 	p = p.Normalize()
+
 	return p.HandlingAttempt(retryCount) >= p.MaxAttempts
 }
 
@@ -163,6 +180,7 @@ func (p RetryPolicy) NextBackoff(retryCount int) time.Duration {
 	if backoff > p.MaxBackoff {
 		return p.MaxBackoff
 	}
+
 	return backoff
 }
 
@@ -185,6 +203,7 @@ func ClassifyProcessingError(err error) RetryDecision {
 		if class == "" {
 			class = ErrorClassInternal
 		}
+
 		return RetryDecision{
 			Class:          class,
 			Reason:         reason,
@@ -195,13 +214,29 @@ func ClassifyProcessingError(err error) RetryDecision {
 	}
 
 	if errors.Is(err, context.Canceled) {
-		return RetryDecision{Class: ErrorClassInfra, Reason: "context_canceled", Retryable: false, Message: err.Error()}
+		return RetryDecision{
+			Class:     ErrorClassInfra,
+			Reason:    "context_canceled",
+			Retryable: false,
+			Message:   err.Error(),
+		}
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return RetryDecision{Class: ErrorClassInfra, Reason: "deadline_exceeded", Retryable: true, ReleaseAttempt: true, Message: err.Error()}
+		return RetryDecision{
+			Class:          ErrorClassInfra,
+			Reason:         "deadline_exceeded",
+			Retryable:      true,
+			ReleaseAttempt: true,
+			Message:        err.Error(),
+		}
 	}
 	if errors.Is(err, ErrNoRunRequestHandler) {
-		return RetryDecision{Class: ErrorClassInternal, Reason: "handler_not_configured", Retryable: true, Message: err.Error()}
+		return RetryDecision{
+			Class:     ErrorClassInternal,
+			Reason:    "handler_not_configured",
+			Retryable: true,
+			Message:   err.Error(),
+		}
 	}
 
 	return RetryDecision{
@@ -225,6 +260,7 @@ func RetryCount(headers map[string]string) int {
 	if err != nil || parsed < 0 {
 		return 0
 	}
+
 	return parsed
 }
 
@@ -240,6 +276,7 @@ func RetryNotBefore(headers map[string]string) (time.Time, bool) {
 	if err != nil {
 		return time.Time{}, false
 	}
+
 	return parsed.UTC(), true
 }
 
@@ -261,5 +298,6 @@ func normalizeReason(reason string) string {
 			b.WriteRune('_')
 		}
 	}
+
 	return strings.Trim(b.String(), "_")
 }

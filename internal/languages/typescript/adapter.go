@@ -61,5 +61,6 @@ func (Adapter) BuildCommand(_ context.Context, req contracts.RunRequest, resolve
 	cmd.WorkingDir = resolved.Version.Execution.WorkingDir
 	cmd.CompileArgv = compile
 	cmd.Argv = []string{tsjob.RunnerPath, entryJS, heap}
+
 	return cmd, nil
 }

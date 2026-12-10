@@ -33,7 +33,10 @@ func TestRunRequestSerializationRoundTrip(t *testing.T) {
 
 func TestGoRunRequestSerializationRoundTrip(t *testing.T) {
 	req := validKafkaRunRequest()
-	req.Language = contracts.LanguageSpec{ID: "go", Version: "1.26"}
+	req.Language = contracts.LanguageSpec{
+		ID:      "go",
+		Version: "1.26",
+	}
 	req.Code = contracts.CodeSpec{
 		Entrypoint: "solution.go",
 		Files: []contracts.SourceFile{
@@ -58,12 +61,14 @@ func TestGoRunRequestSerializationRoundTrip(t *testing.T) {
 	encoded, err := EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode Go request: %v", err)
+
 		return
 	}
 
 	decoded, err := DecodeRunRequest(encoded)
 	if err != nil {
 		t.Errorf("decode Go request: %v", err)
+
 		return
 	}
 	if decoded.Language.ID != "go" {
@@ -115,14 +120,24 @@ func TestEventResultAndDeadLetterSerialization(t *testing.T) {
 		SubmissionID:  event.SubmissionID,
 		AttemptID:     event.AttemptID,
 		Status:        contracts.StatusPassed,
-		Summary:       contracts.ResultSummary{TestsTotal: 1, TestsPassed: 1},
-		Timing:        contracts.ResultTiming{RunMS: 10, TotalMS: 10},
-		Resources:     contracts.ResultResources{ExitCode: &exitCode},
-		Logs:          contracts.ResultLogs{Stdout: "ok\n"},
-		Error:         nil,
-		TraceID:       event.TraceID,
-		WorkerID:      event.WorkerID,
-		CreatedAt:     now,
+		Summary: contracts.ResultSummary{
+			TestsTotal:  1,
+			TestsPassed: 1,
+		},
+		Timing: contracts.ResultTiming{
+			RunMS:   10,
+			TotalMS: 10,
+		},
+		Resources: contracts.ResultResources{
+			ExitCode: &exitCode,
+		},
+		Logs: contracts.ResultLogs{
+			Stdout: "ok\n",
+		},
+		Error:     nil,
+		TraceID:   event.TraceID,
+		WorkerID:  event.WorkerID,
+		CreatedAt: now,
 	}
 	key := "bad-key"
 	payload := "e30="

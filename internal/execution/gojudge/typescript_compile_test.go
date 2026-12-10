@@ -26,7 +26,9 @@ import (
 func TestTypeScriptCompilerAndRunnerOnlyReceiveTheirInputs(t *testing.T) {
 	t.Parallel()
 	command := tsCommand(t, tsFile("main.ts", "console.log(1)"))
-	archive := tsArchive(t, fstest.MapFS{"main.js": {Data: []byte("console.log(1)")}})
+	archive := tsArchive(t, fstest.MapFS{"main.js": {
+		Data: []byte("console.log(1)"),
+	}})
 	compiler := fakeTSCompiler(t, command, archive)
 	defer compiler.Close()
 	runner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +46,10 @@ func TestTypeScriptCompilerAndRunnerOnlyReceiveTheirInputs(t *testing.T) {
 		}
 	}))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL, CompilerURL: compiler.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL:     runner.URL,
+		CompilerURL: compiler.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +67,9 @@ func TestTypeScriptRejectsMissingCompilerOrUnexpectedArtifact(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL: runner.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +79,10 @@ func TestTypeScriptRejectsMissingCompilerOrUnexpectedArtifact(t *testing.T) {
 	archive := tsArchive(t, fstest.MapFS{"main.js": {}, "unrelated.js": {}})
 	compiler := fakeTSCompiler(t, command, archive)
 	defer compiler.Close()
-	executor, err = NewExecutor(config.GoJudgeClient{BaseURL: runner.URL, CompilerURL: compiler.URL})
+	executor, err = NewExecutor(config.GoJudgeClient{
+		BaseURL:     runner.URL,
+		CompilerURL: compiler.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,11 +97,13 @@ func tsArchive(t *testing.T, files fstest.MapFS) []byte {
 	if err := tsjob.WriteBundle(&archive, files); err != nil {
 		t.Fatal(err)
 	}
+
 	return archive.Bytes()
 }
 
 func fakeTSCompiler(t *testing.T, command execution.ExecutionCommand, archive []byte) *httptest.Server {
 	t.Helper()
+
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "POST /run":
@@ -99,6 +111,7 @@ func fakeTSCompiler(t *testing.T, command execution.ExecutionCommand, archive []
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Cmd) != 1 {
 				t.Error("invalid compiler request", err)
 				http.Error(w, "invalid request", http.StatusBadRequest)
+
 				return
 			}
 			cmd := req.Cmd[0]
@@ -129,6 +142,7 @@ func checkTSCases(t *testing.T, r *http.Request, command execution.ExecutionComm
 	var req Request
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Cmd) != len(command.Inputs) {
 		t.Error("invalid TypeScript run request", err)
+
 		return
 	}
 	for i, cmd := range req.Cmd {
@@ -143,7 +157,10 @@ func checkTSCases(t *testing.T, r *http.Request, command execution.ExecutionComm
 }
 
 func tsFile(name, source string) contracts.SourceFile {
-	return contracts.SourceFile{Path: name, ContentB64: base64.StdEncoding.EncodeToString([]byte(source))}
+	return contracts.SourceFile{
+		Path:       name,
+		ContentB64: base64.StdEncoding.EncodeToString([]byte(source)),
+	}
 }
 
 func tsCommand(t *testing.T, files ...contracts.SourceFile) execution.ExecutionCommand {
@@ -152,15 +169,30 @@ func tsCommand(t *testing.T, files ...contracts.SourceFile) execution.ExecutionC
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return command
 }
 
 func tsRequest(files []contracts.SourceFile) contracts.RunRequest {
 	return contracts.RunRequest{
 		AttemptID: "typescript-execution-fixture",
-		Code:      contracts.CodeSpec{Entrypoint: files[0].Path, Files: files},
-		Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"1", "2"}},
-		Limits:    contracts.Limits{CPUms: 500, Wallms: 1000, MemoryMB: 128, PIDs: 32, StdoutBytes: 1024, StderrBytes: 1024, WorkspaceBytes: 1 << 20},
+		Code: contracts.CodeSpec{
+			Entrypoint: files[0].Path,
+			Files:      files,
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{"1", "2"},
+		},
+		Limits: contracts.Limits{
+			CPUms:          500,
+			Wallms:         1000,
+			MemoryMB:       128,
+			PIDs:           32,
+			StdoutBytes:    1024,
+			StderrBytes:    1024,
+			WorkspaceBytes: 1 << 20,
+		},
 	}
 }
 
@@ -215,16 +247,44 @@ export function score(value: number): number { return value * Multiplier.Double;
 		status contracts.ExecutionStatus
 		limit  func(*execution.RuntimeLimits)
 	}{
-		{name: "multi-file and isolated cases", files: sources, status: contracts.StatusOK},
-		{name: "syntax error", files: []contracts.SourceFile{tsFile("main.ts", "function main( {")}, status: contracts.StatusCompileError},
-		{name: "type error", files: []contracts.SourceFile{tsFile("main.ts", `const n: number = "not a number"; console.log(n);`)}, status: contracts.StatusCompileError},
-		{name: "missing package", files: []contracts.SourceFile{tsFile("main.ts", `import { run } from "not-installed"; run();`)}, status: contracts.StatusCompileError},
-		{name: "wall limit", files: []contracts.SourceFile{tsFile("main.ts", "setTimeout(() => console.log(1), 1500);")},
-			status: contracts.StatusTimeLimitExceeded, limit: func(l *execution.RuntimeLimits) { l.WallMS = 300 }},
-		{name: "output limit", files: []contracts.SourceFile{tsFile("main.ts", `console.log("01234567890123456789");`)},
-			status: contracts.StatusOutputLimitExceeded, limit: func(l *execution.RuntimeLimits) { l.StdoutBytes = 8 }},
-		{name: "workspace limit", files: []contracts.SourceFile{tsFile("main.ts", "console.log(1);")},
-			status: contracts.StatusOutputLimitExceeded, limit: func(l *execution.RuntimeLimits) { l.WorkspaceBytes = 16 }},
+		{
+			name:   "multi-file and isolated cases",
+			files:  sources,
+			status: contracts.StatusOK,
+		},
+		{
+			name:   "syntax error",
+			files:  []contracts.SourceFile{tsFile("main.ts", "function main( {")},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "type error",
+			files:  []contracts.SourceFile{tsFile("main.ts", `const n: number = "not a number"; console.log(n);`)},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "missing package",
+			files:  []contracts.SourceFile{tsFile("main.ts", `import { run } from "not-installed"; run();`)},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "wall limit",
+			files:  []contracts.SourceFile{tsFile("main.ts", "setTimeout(() => console.log(1), 1500);")},
+			status: contracts.StatusTimeLimitExceeded,
+			limit:  func(l *execution.RuntimeLimits) { l.WallMS = 300 },
+		},
+		{
+			name:   "output limit",
+			files:  []contracts.SourceFile{tsFile("main.ts", `console.log("01234567890123456789");`)},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(l *execution.RuntimeLimits) { l.StdoutBytes = 8 },
+		},
+		{
+			name:   "workspace limit",
+			files:  []contracts.SourceFile{tsFile("main.ts", "console.log(1);")},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(l *execution.RuntimeLimits) { l.WorkspaceBytes = 16 },
+		},
 	} {
 		t.Run(sc.name, func(t *testing.T) {
 			cmd := tsCommand(t, sc.files...)
@@ -255,9 +315,13 @@ func checkTSJavaScriptBaseline(t *testing.T, executor *Executor, emitted []tsjob
 	}
 	req := tsRequest(files)
 	req.Code.Entrypoint = "src/main.js"
-	resolved := languages.ResolvedLanguage{Version: config.LanguageVersionConfig{
-		FilePolicy: config.LanguageFilePolicy{AllowedExtensions: []string{".js"}},
-	}}
+	resolved := languages.ResolvedLanguage{
+		Version: config.LanguageVersionConfig{
+			FilePolicy: config.LanguageFilePolicy{
+				AllowedExtensions: []string{".js"},
+			},
+		},
+	}
 	cmd, err := javascript.NewAdapter().BuildCommand(t.Context(), req, resolved)
 	if err != nil {
 		t.Fatal(err)

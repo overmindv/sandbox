@@ -93,6 +93,7 @@ func CachePolicyFromConfig(cfg config.ObjectStorageTestsConfig) CachePolicy {
 	if maxBytes <= 0 {
 		maxBytes = config.DefaultTestsCacheMaxBytes
 	}
+
 	return CachePolicy{
 		Enabled:    ttl > 0,
 		TTL:        ttl,
@@ -105,6 +106,7 @@ func (p *ObjectStorageProvider) CachePolicy() CachePolicy {
 	if p == nil {
 		return CachePolicy{}
 	}
+
 	return CachePolicyFromConfig(p.cfg)
 }
 
@@ -122,7 +124,11 @@ func (p *ObjectStorageProvider) Resolve(ctx context.Context, req contracts.RunRe
 
 	key, err := SuiteKey(p.cfg.KeyPrefix, req.Tests.SuiteID, req.Tests.Version)
 	if err != nil {
-		return contracts.RunRequest{}, SourceError{Reason: "invalid_test_suite_ref", Retryable: false, Err: err}
+		return contracts.RunRequest{}, SourceError{
+			Reason:    "invalid_test_suite_ref",
+			Retryable: false,
+			Err:       err,
+		}
 	}
 
 	if suite, ok, err := p.getCached(key, req.Tests.ChecksumSHA256); err != nil {
@@ -141,9 +147,17 @@ func (p *ObjectStorageProvider) fetchSuite(ctx context.Context, key string, expe
 	}
 	if err != nil {
 		if errors.Is(err, objectstore.ErrTooLarge) {
-			return Suite{}, "", SourceError{Reason: "test_suite_too_large", Err: ErrSuiteTooLarge}
+			return Suite{}, "", SourceError{
+				Reason: "test_suite_too_large",
+				Err:    ErrSuiteTooLarge,
+			}
 		}
-		return Suite{}, "", SourceError{Reason: "test_suite_fetch_failed", Retryable: true, Err: err}
+
+		return Suite{}, "", SourceError{
+			Reason:    "test_suite_fetch_failed",
+			Retryable: true,
+			Err:       err,
+		}
 	}
 	if len(payload) > suiteByteLimit(p.cfg.MaxBytes) {
 		return Suite{}, "", SourceError{
@@ -161,21 +175,40 @@ func (p *ObjectStorageProvider) fetchSuite(ctx context.Context, key string, expe
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&suite); err != nil {
-		return Suite{}, "", SourceError{Reason: "test_suite_decode_failed", Retryable: false, Err: err}
+		return Suite{}, "", SourceError{
+			Reason:    "test_suite_decode_failed",
+			Retryable: false,
+			Err:       err,
+		}
 	}
 	if !errors.Is(decoder.Decode(&struct{}{}), io.EOF) {
-		return Suite{}, "", SourceError{Reason: "test_suite_decode_failed", Err: ErrInvalidSuite}
+		return Suite{}, "", SourceError{
+			Reason: "test_suite_decode_failed",
+			Err:    ErrInvalidSuite,
+		}
 	}
-	if err := ValidateSuiteWithOptions(suite, SuiteValidationOptions{MaxDecodedBytes: suiteByteLimit(p.cfg.MaxBytes)}); err != nil {
+	if err := ValidateSuiteWithOptions(suite, SuiteValidationOptions{
+		MaxDecodedBytes: suiteByteLimit(p.cfg.MaxBytes),
+	}); err != nil {
 		reason := "invalid_test_suite"
 		if errors.Is(err, ErrSuiteTooLarge) {
 			reason = "test_suite_too_large"
 		}
-		return Suite{}, "", SourceError{Reason: reason, Retryable: false, Err: err}
+
+		return Suite{}, "", SourceError{
+			Reason:    reason,
+			Retryable: false,
+			Err:       err,
+		}
 	}
 	if err := ctx.Err(); err != nil {
-		return Suite{}, "", SourceError{Reason: "test_suite_fetch_failed", Retryable: true, Err: err}
+		return Suite{}, "", SourceError{
+			Reason:    "test_suite_fetch_failed",
+			Retryable: true,
+			Err:       err,
+		}
 	}
+
 	return suite, payloadSHA256, nil
 }
 
@@ -225,6 +258,7 @@ func ValidateSuiteWithOptions(suite Suite, opts SuiteValidationOptions) error {
 			return fmt.Errorf("%w: file %q: %w", ErrInvalidSuite, file.Path, err)
 		}
 	}
+
 	return nil
 }
 
@@ -244,6 +278,7 @@ func SuiteKey(prefix string, suiteID string, version string) (string, error) {
 		return "", fmt.Errorf("%w: unsafe version %q", ErrInvalidSuite, version)
 	}
 	key := path.Join(strings.Trim(prefix, "/"), "test-suites", suiteID, version+".json")
+
 	return objectstore.NormalizeKey(key)
 }
 
@@ -276,6 +311,7 @@ func applySuite(req contracts.RunRequest, suite Suite) (contracts.RunRequest, er
 	req.Tests.SuiteID = ""
 	req.Tests.Version = ""
 	req.Tests.ChecksumSHA256 = ""
+
 	return req, nil
 }
 
@@ -288,6 +324,7 @@ func cloneSuite(suite Suite) Suite {
 		}
 		suite.Metadata = metadata
 	}
+
 	return suite
 }
 
@@ -309,6 +346,7 @@ func safeSegment(value string) bool {
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -318,5 +356,6 @@ func suiteByteLimit(configured int) int {
 	if configured <= 0 || configured > hardMax {
 		return hardMax
 	}
+
 	return configured
 }

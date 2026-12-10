@@ -24,6 +24,7 @@ func TestInlineProviderResolvesRequest(t *testing.T) {
 	resolved, err := InlineProvider{}.Resolve(context.Background(), req)
 	if err != nil {
 		t.Errorf("resolve inline tests: %v", err)
+
 		return
 	}
 	if resolved.AttemptID != req.AttemptID {

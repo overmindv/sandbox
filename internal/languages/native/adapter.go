@@ -28,15 +28,33 @@ type Adapter struct {
 }
 
 func C17() Adapter {
-	return Adapter{name: CName, label: "C17", compiler: "/usr/bin/gcc-14", standard: "-std=c17", sourceExt: ".c", math: true}
+	return Adapter{
+		name:      CName,
+		label:     "C17",
+		compiler:  "/usr/bin/gcc-14",
+		standard:  "-std=c17",
+		sourceExt: ".c",
+		math:      true,
+	}
 }
 
 func CPP17() Adapter {
-	return Adapter{name: CPPName, label: "C++", compiler: "/usr/bin/g++-14", standard: "-std=c++17", sourceExt: ".cpp"}
+	return Adapter{
+		name:      CPPName,
+		label:     "C++",
+		compiler:  "/usr/bin/g++-14",
+		standard:  "-std=c++17",
+		sourceExt: ".cpp",
+	}
 }
 
 func Swift() Adapter {
-	return Adapter{name: SwiftName, label: "Swift", compiler: "/usr/bin/swiftc", sourceExt: ".swift"}
+	return Adapter{
+		name:      SwiftName,
+		label:     "Swift",
+		compiler:  "/usr/bin/swiftc",
+		sourceExt: ".swift",
+	}
 }
 
 func Lookup(name string) (Adapter, bool) {
@@ -116,6 +134,7 @@ func (a Adapter) BuildCommand(_ context.Context, req contracts.RunRequest, resol
 	command.WorkingDir = resolved.Version.Execution.WorkingDir
 	command.Argv = []string{"./" + artifact}
 	command.CompileArgv = argv
+
 	return command, nil
 }
 
@@ -124,5 +143,6 @@ func (a Adapter) compileArgs(artifact string) []string {
 		return []string{a.compiler, "-O", "-whole-module-optimization", "-j1", "-module-cache-path", "/tmp/sandbox-swift-cache",
 			"-module-name", "SandboxSolution", "-o", artifact}
 	}
+
 	return []string{a.compiler, a.standard, "-O2", "-pipe", "-static", "-s", "-fdiagnostics-color=never", "-o", artifact}
 }

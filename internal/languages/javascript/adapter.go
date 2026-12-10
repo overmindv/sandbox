@@ -26,7 +26,9 @@ func (*Adapter) Name() string {
 func (*Adapter) BuildCommand(_ context.Context, req contracts.RunRequest, resolved languages.ResolvedLanguage) (execution.ExecutionCommand, error) {
 	if req.Execution == nil || req.Execution.Mode != contracts.ExecutionMode {
 		return execution.ExecutionCommand{}, languages.UnsupportedLanguageError{
-			LanguageID: req.Language.ID, Version: req.Language.Version, Reason: "JavaScript requires execution mode",
+			LanguageID: req.Language.ID,
+			Version:    req.Language.Version,
+			Reason:     "JavaScript requires execution mode",
 		}
 	}
 	policy := resolved.Version.FilePolicy
@@ -53,6 +55,7 @@ func (*Adapter) BuildCommand(_ context.Context, req contracts.RunRequest, resolv
 	command.WorkingDir = resolved.Version.Execution.WorkingDir
 	command.Entrypoint = entry
 	command.Argv = []string{"/usr/local/bin/node", "--", "./" + entry}
+
 	return command, nil
 }
 
@@ -70,5 +73,6 @@ func validateEntrypoint(entry string, files []contracts.SourceFile) error {
 			return nil
 		}
 	}
+
 	return fmt.Errorf("%w: JavaScript entrypoint is missing from the workspace", execution.ErrInvalidCommandPayload)
 }

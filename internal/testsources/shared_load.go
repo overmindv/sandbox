@@ -29,7 +29,11 @@ type suiteLoad struct {
 }
 
 func (p *ObjectStorageProvider) resolveUncached(ctx context.Context, req contracts.RunRequest, key string) (contracts.RunRequest, error) {
-	loadKey := suiteLoadKey{bucket: p.cfg.Bucket, key: key, checksum: normalizeSuiteChecksum(req.Tests.ChecksumSHA256)}
+	loadKey := suiteLoadKey{
+		bucket:   p.cfg.Bucket,
+		key:      key,
+		checksum: normalizeSuiteChecksum(req.Tests.ChecksumSHA256),
+	}
 	share := false
 	if len(loadKey.checksum) == 64 {
 		_, checksumErr := hex.DecodeString(loadKey.checksum)
@@ -39,6 +43,7 @@ func (p *ObjectStorageProvider) resolveUncached(ctx context.Context, req contrac
 		p.loadsMu.Lock()
 		if err := ctx.Err(); err != nil {
 			p.loadsMu.Unlock()
+
 			return contracts.RunRequest{}, err
 		}
 		// Между первым cache miss и получением mutex другой запрос мог заполнить кеш.
@@ -48,11 +53,13 @@ func (p *ObjectStorageProvider) resolveUncached(ctx context.Context, req contrac
 			if cacheErr != nil {
 				return contracts.RunRequest{}, cacheErr
 			}
+
 			return applySuite(req, cached)
 		}
 		if current := p.loads[loadKey]; share && current != nil {
 			current.waiters++
 			p.loadsMu.Unlock()
+
 			return p.awaitSuite(ctx, req, current)
 		}
 		if p.loadCount >= p.concurrentFetchLimit() {
@@ -67,7 +74,12 @@ func (p *ObjectStorageProvider) resolveUncached(ctx context.Context, req contrac
 		}
 		// Контекст первого ожидающего дает trace values, но не управляет остальными.
 		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), p.fetchTimeout())
-		load := &suiteLoad{key: loadKey, done: make(chan struct{}), cancel: cancel, waiters: 1}
+		load := &suiteLoad{
+			key:     loadKey,
+			done:    make(chan struct{}),
+			cancel:  cancel,
+			waiters: 1,
+		}
 		if share {
 			p.loads[loadKey] = load
 		}
@@ -77,6 +89,7 @@ func (p *ObjectStorageProvider) resolveUncached(ctx context.Context, req contrac
 			defer cancel()
 			p.runSuiteLoad(loadCtx, load)
 		}()
+
 		return p.awaitSuite(ctx, req, load)
 	}
 }
@@ -114,6 +127,7 @@ func (p *ObjectStorageProvider) awaitSuite(ctx context.Context, req contracts.Ru
 		return contracts.RunRequest{}, err
 	}
 	p.putCached(load.key.key, load.suite, load.checksum)
+
 	return resolved, nil
 }
 
@@ -145,6 +159,7 @@ func (p *ObjectStorageProvider) concurrentFetchLimit() int {
 	if limit <= 0 {
 		limit = config.DefaultTestsConcurrentFetches
 	}
+
 	return min(limit, config.HardMaxTestsConcurrentFetches)
 }
 
@@ -153,6 +168,7 @@ func (p *ObjectStorageProvider) fetchTimeout() time.Duration {
 	if ms <= 0 {
 		ms = 10000
 	}
+
 	return time.Duration(min(ms, 60000)) * time.Millisecond
 }
 
@@ -168,5 +184,6 @@ func verifySuiteChecksum(actual, expected string) error {
 			Err:    fmt.Errorf("%w: expected %s got %s", ErrChecksumMismatch, expected, actual),
 		}
 	}
+
 	return nil
 }

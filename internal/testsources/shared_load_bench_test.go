@@ -46,11 +46,16 @@ func BenchmarkSuiteColdBurst(b *testing.B) {
 	payload, err := json.Marshal(suite)
 	if err != nil {
 		b.Error(err)
+
 		return
 	}
-	reader := &suiteBurstReader{payload: payload}
+	reader := &suiteBurstReader{
+		payload: payload,
+	}
 	provider := NewObjectStorageProvider(config.ObjectStorageTestsConfig{
-		Bucket: "tests", KeyPrefix: "sandbox-tests", MaxBytes: 1 << 20,
+		Bucket:    "tests",
+		KeyPrefix: "sandbox-tests",
+		MaxBytes:  1 << 20,
 	}, reader)
 	req := validObjectStorageRunRequest()
 	req.Tests.ChecksumSHA256 = SHA256Hex(payload)

@@ -17,10 +17,11 @@ type EvaluationContext struct {
 func InputSuiteSHA256(inputs []string) string {
 	payload, _ := json.Marshal(inputs)
 	sum := sha256.Sum256(payload)
+
 	return hex.EncodeToString(sum[:])
 }
 
-// Контекст включается только для producer, явно поддерживающего расширение v1.
+// EvaluationContextForRequest добавляет контекст только по явному запросу версии v1.
 func EvaluationContextForRequest(req RunRequest) *EvaluationContext {
 	if req.Metadata["result_context_version"] != "1" || req.Execution == nil {
 		return nil
@@ -29,5 +30,9 @@ func EvaluationContextForRequest(req RunRequest) *EvaluationContext {
 	if !uuidPattern.MatchString(version) {
 		return nil
 	}
-	return &EvaluationContext{TaskVersionID: version, SuiteSHA256: InputSuiteSHA256(req.Execution.Inputs)}
+
+	return &EvaluationContext{
+		TaskVersionID: version,
+		SuiteSHA256:   InputSuiteSHA256(req.Execution.Inputs),
+	}
 }

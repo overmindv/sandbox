@@ -126,6 +126,7 @@ func (p *Processor) ProcessOnceWithIntake(ctx, intakeCtx context.Context) error 
 	}
 	if intakeErr := intakeCtx.Err(); intakeErr != nil {
 		endConsume(intakeErr)
+
 		return intakeErr
 	}
 	if err != nil {
@@ -134,6 +135,7 @@ func (p *Processor) ProcessOnceWithIntake(ctx, intakeCtx context.Context) error 
 			p.Metrics.ObserveProcessingDuration("consume", p.now().Sub(consumeStartedAt))
 			p.Metrics.IncMessageFailure("consume_failed")
 		}
+
 		return err
 	}
 	endConsume(nil, "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset)
@@ -150,6 +152,7 @@ func (p *Processor) ProcessOnceWithIntake(ctx, intakeCtx context.Context) error 
 		if p.Metrics != nil {
 			p.Metrics.IncMessageFailure("process_failed")
 		}
+
 		return err
 	}
 
@@ -158,10 +161,12 @@ func (p *Processor) ProcessOnceWithIntake(ctx, intakeCtx context.Context) error 
 			if p.Metrics != nil {
 				p.Metrics.IncMessageFailure("commit_failed")
 			}
+
 			return err
 		}
 	}
 	p.pending = nil
+
 	return nil
 }
 
@@ -169,6 +174,7 @@ func (p *Processor) Close() error {
 	if p == nil {
 		return nil
 	}
+
 	return errors.Join(p.Consumer.Close(), p.Producer.Close())
 }
 
@@ -197,6 +203,7 @@ func (p *Processor) ProcessMessage(ctx context.Context, msg Message) error {
 				p.Audit.SecurityReject(ctx, "payload_rejected", err, "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset)
 			}
 			finishValidate(err, "reason", "payload_rejected")
+
 			return p.publishDeadLetter(ctx, msg, "payload_rejected", err, false, contracts.RunRequest{})
 		}
 	}
@@ -206,6 +213,7 @@ func (p *Processor) ProcessMessage(ctx context.Context, msg Message) error {
 		if !json.Valid(msg.Value) {
 			p.Logger.Warn(ctx, "malformed kafka message", "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset, "error", err)
 			finishValidate(err, "reason", "malformed_json")
+
 			return p.publishDeadLetter(ctx, msg, "malformed_json", err, false, contracts.RunRequest{})
 		}
 
@@ -216,6 +224,7 @@ func (p *Processor) ProcessMessage(ctx context.Context, msg Message) error {
 		}
 		p.Logger.Warn(ctx, "invalid kafka request shape", "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset, "error", err)
 		finishValidate(err, "reason", "invalid_request")
+
 		return p.publishInvalidRequest(ctx, msg, partial, err)
 	}
 
@@ -226,11 +235,13 @@ func (p *Processor) ProcessMessage(ctx context.Context, msg Message) error {
 	if err := contracts.ValidateRunRequestWithOptions(req, p.ValidationOptions); err != nil {
 		p.Logger.Warn(ctx, "invalid run request", "attempt_id", contracts.SafeUUID(req.AttemptID), "error", err)
 		finishValidate(err, "reason", "invalid_request", "attempt_id", contracts.SafeUUID(req.AttemptID))
+
 		return p.publishInvalidRequest(ctx, msg, req, err)
 	}
 	if string(msg.Key) != req.SubmissionID {
 		err := errors.New("message key must equal submission_id")
 		finishValidate(err, "reason", "invalid_request")
+
 		return p.publishInvalidRequest(ctx, msg, req, err)
 	}
 	if p.SecurityGuard != nil {
@@ -240,6 +251,7 @@ func (p *Processor) ProcessMessage(ctx context.Context, msg Message) error {
 				p.Audit.SecurityReject(ctx, "request_rejected", err, "attempt_id", req.AttemptID, "submission_id", req.SubmissionID)
 			}
 			finishValidate(err, "reason", "request_rejected", "attempt_id", req.AttemptID)
+
 			return p.publishInvalidRequest(ctx, msg, req, err)
 		}
 	}
@@ -273,8 +285,10 @@ func (p *Processor) ProcessMessage(ctx context.Context, msg Message) error {
 		if ctx.Err() == nil && errors.Is(handlerCtx.Err(), context.DeadlineExceeded) {
 			return p.publishRetryExhausted(ctx, msg, req, deadlineDecision(), RetryCount(msg.Headers))
 		}
+
 		return p.handleProcessingError(ctx, msg, req, err)
 	}
+
 	return nil
 }
 
@@ -295,6 +309,7 @@ func (p *Processor) handleProcessingError(ctx context.Context, msg Message, req 
 		if p.Metrics != nil {
 			p.Metrics.IncRetryExhausted(decision.Reason)
 		}
+
 		return p.publishRetryExhausted(ctx, msg, req, decision, retryCount)
 	}
 
@@ -320,6 +335,7 @@ func (p *Processor) handleProcessingError(ctx context.Context, msg Message, req 
 	if p.Metrics != nil {
 		p.Metrics.IncRetryScheduled(decision.Reason)
 	}
+
 	return nil
 }
 
@@ -369,6 +385,7 @@ func (p *Processor) publishInvalidRequest(ctx context.Context, msg Message, req 
 		return err
 	}
 	p.recordResult(result)
+
 	return nil
 }
 
@@ -388,6 +405,7 @@ func (p *Processor) publishDeadLetter(ctx context.Context, msg Message, reason s
 	if p.Metrics != nil {
 		p.Metrics.IncDLQPublished(reason)
 	}
+
 	return p.writeMessages(ctx, deadLetterMessage)
 }
 
@@ -429,6 +447,7 @@ func (p *Processor) publishTerminalError(ctx context.Context, msg Message, req c
 			return err
 		}
 		p.recordResult(result)
+
 		return nil
 	}
 
@@ -488,6 +507,7 @@ func (p *Processor) publishRetryExhausted(ctx context.Context, msg Message, req 
 	for _, result := range results {
 		p.recordResult(result)
 	}
+
 	return nil
 }
 
@@ -498,6 +518,7 @@ func (p *Processor) markAttemptRetryableFailure(ctx context.Context, req contrac
 	if decision.Reason == "attempt_in_progress" {
 		return nil
 	}
+
 	return p.RunStore.FailAttempt(ctx, storage.AttemptFailure{
 		AttemptID:        req.AttemptID,
 		SubmissionID:     req.SubmissionID,
@@ -524,8 +545,10 @@ func (p *Processor) completeAttemptIfReserved(ctx context.Context, result contra
 		return err
 	} else if ok {
 		_ = known
+
 		return nil
 	}
+
 	return p.RunStore.CompleteAttempt(ctx, result)
 }
 
@@ -533,6 +556,7 @@ func (p *Processor) knownAttemptResult(ctx context.Context, attemptID string) (c
 	if p.RunStore == nil || attemptID == "" {
 		return contracts.RunResult{}, false, nil
 	}
+
 	return p.RunStore.GetAttemptResult(ctx, attemptID)
 }
 
@@ -601,6 +625,7 @@ func (p *Processor) appendOutboxForMessage(ctx context.Context, req contracts.Ru
 		UpdatedAt:     now,
 	}
 	_, err = p.RunStore.AppendOutboxEvent(ctx, event)
+
 	return err
 }
 
@@ -620,6 +645,7 @@ func (p *Processor) appendResultOutbox(ctx context.Context, result contracts.Run
 		return err
 	}
 	_, err = p.RunStore.AppendOutboxEvent(ctx, event)
+
 	return err
 }
 
@@ -656,6 +682,7 @@ func (p *Processor) waitForRetryWindow(ctx context.Context, msg Message) error {
 		if notReadyAfterSleep {
 			return fmt.Errorf("%w: retry_at=%s", ErrRetryNotReady, notBefore.Format(time.RFC3339Nano))
 		}
+
 		return nil
 	}
 }
@@ -702,6 +729,7 @@ func cloneHeaders(headers map[string]string) map[string]string {
 	for key, value := range headers {
 		cloned[key] = value
 	}
+
 	return cloned
 }
 
@@ -765,6 +793,7 @@ func messageKey(submissionID string, attemptID string, fallback *string) []byte 
 	if fallback != nil {
 		return []byte(*fallback)
 	}
+
 	return nil
 }
 
@@ -778,6 +807,7 @@ func resultHeaders(schemaVersion string, traceID string, producer string) map[st
 	if producer != "" {
 		headers[HeaderProducer] = producer
 	}
+
 	return headers
 }
 
@@ -785,6 +815,7 @@ func traceIDFor(req contracts.RunRequest, msg Message) string {
 	if req.TraceID != "" {
 		return req.TraceID
 	}
+
 	return msg.Headers[HeaderTraceID]
 }
 
@@ -792,6 +823,7 @@ func (p *Processor) now() time.Time {
 	if p.Now != nil {
 		return p.Now().UTC()
 	}
+
 	return time.Now().UTC()
 }
 
@@ -799,6 +831,7 @@ func (p *Processor) startSpan(ctx context.Context, name string, attrs ...any) (c
 	if p == nil || p.Tracer == nil {
 		return ctx, func(error, ...any) {}
 	}
+
 	return p.Tracer.Start(ctx, name, attrs...)
 }
 
@@ -820,6 +853,7 @@ func (p *Processor) writeMessages(ctx context.Context, messages ...Message) erro
 			}
 		}
 	}
+
 	return err
 }
 

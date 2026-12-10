@@ -18,17 +18,37 @@ func TestPostgresAttemptFence(t *testing.T) {
 	fixture := testutil.Postgres(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	a, err := NewPostgresRunStore(ctx, config.PostgresStore{DSN: fixture.DSN, MaxOpenConnections: 4})
+	a, err := NewPostgresRunStore(ctx, config.PostgresStore{
+		DSN:                fixture.DSN,
+		MaxOpenConnections: 4,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	b, err := NewPostgresRunStore(ctx, config.PostgresStore{DSN: fixture.DSN, MaxOpenConnections: 4})
+	b, err := NewPostgresRunStore(ctx, config.PostgresStore{
+		DSN:                fixture.DSN,
+		MaxOpenConnections: 4,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	req := contracts.RunRequest{SubmissionID: StableUUID(t.Name(), time.Now().String()), AttemptID: StableUUID(t.Name(), time.Now().String(), "attempt"), UserID: StableUUID("user"), TaskID: StableUUID("task"), Language: contracts.LanguageSpec{ID: "python", Version: "3.12"}, Execution: &contracts.ExecutionSpec{Mode: "execution", Inputs: []string{"x"}}, CreatedAt: time.Now()}
+	req := contracts.RunRequest{
+		SubmissionID: StableUUID(t.Name(), time.Now().String()),
+		AttemptID:    StableUUID(t.Name(), time.Now().String(), "attempt"),
+		UserID:       StableUUID("user"),
+		TaskID:       StableUUID("task"),
+		Language: contracts.LanguageSpec{
+			ID:      "python",
+			Version: "3.12",
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   "execution",
+			Inputs: []string{"x"},
+		},
+		CreatedAt: time.Now(),
+	}
 	owned, release, err := a.AcquireAttempt(ctx, req.AttemptID)
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +76,14 @@ func TestPostgresAttemptFence(t *testing.T) {
 	if err != nil || r.State != AttemptDuplicateRunning {
 		t.Fatal("orphan:", r, err)
 	}
-	terminal := contracts.RunResult{SchemaVersion: contracts.RunResultSchemaVersion, SubmissionID: req.SubmissionID, AttemptID: req.AttemptID, Status: contracts.StatusInternalError, WorkerID: "worker-b", CreatedAt: time.Now()}
+	terminal := contracts.RunResult{
+		SchemaVersion: contracts.RunResultSchemaVersion,
+		SubmissionID:  req.SubmissionID,
+		AttemptID:     req.AttemptID,
+		Status:        contracts.StatusInternalError,
+		WorkerID:      "worker-b",
+		CreatedAt:     time.Now(),
+	}
 	if err = b.CompleteAttempt(recovered, terminal); err != nil {
 		t.Fatal(err)
 	}

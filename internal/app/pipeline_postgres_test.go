@@ -50,7 +50,10 @@ func TestPostgresPipelineCrashMatrix(t *testing.T) {
 			req := validPipelineRunRequest()
 			req.SubmissionID = storage.StableUUID(t.Name(), time.Now().String())
 			req.AttemptID = storage.StableUUID(req.SubmissionID, "attempt")
-			store, err := storage.NewPostgresRunStore(ctx, config.PostgresStore{DSN: fixture.DSN, MaxOpenConnections: 4})
+			store, err := storage.NewPostgresRunStore(ctx, config.PostgresStore{
+				DSN:                fixture.DSN,
+				MaxOpenConnections: 4,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -67,15 +70,32 @@ func TestPostgresPipelineCrashMatrix(t *testing.T) {
 				}
 			}
 			payload, _ := kafka.EncodeRunRequest(req)
-			consumer := &crashConsumer{pipelineConsumer: pipelineConsumer{messages: []kafka.Message{{Topic: "code-execution.requests.v1", Key: []byte(req.SubmissionID), Value: payload, Offset: 1}}}, fail: stage == "after_publish_before_commit"}
-			producer := &crashProducer{fail: stage == "after_run_before_publish"}
+			consumer := &crashConsumer{
+				pipelineConsumer: pipelineConsumer{
+					messages: []kafka.Message{{
+						Topic:  "code-execution.requests.v1",
+						Key:    []byte(req.SubmissionID),
+						Value:  payload,
+						Offset: 1,
+					}},
+				},
+				fail: stage == "after_publish_before_commit",
+			}
+			producer := &crashProducer{
+				fail: stage == "after_run_before_publish",
+			}
 			executor := &countingExecutor{}
 			cfg := config.Default()
 			cfg.FeatureFlags.LegacyHarness = true
 			cfg.Server.HealthAddr = "127.0.0.1:0"
 			cfg.Observability.MetricsEnabled = false
 			cfg.App.WorkerID = "recovery-" + stage
-			worker, err := app.NewWorkerWithDeps(cfg, observability.NewLogger("error", "json", nil), app.WorkerDeps{Consumer: consumer, Producer: producer, RunStore: store, Executor: executor})
+			worker, err := app.NewWorkerWithDeps(cfg, observability.NewLogger("error", "json", nil), app.WorkerDeps{
+				Consumer: consumer,
+				Producer: producer,
+				RunStore: store,
+				Executor: executor,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +135,10 @@ func TestPostgresPipelineCrashMatrix(t *testing.T) {
 				t.Fatal("wrong orphan result:", known)
 			}
 			// Новое подключение читает тот же terminal после рестарта.
-			restarted, err := storage.NewPostgresRunStore(ctx, config.PostgresStore{DSN: fixture.DSN, MaxOpenConnections: 4})
+			restarted, err := storage.NewPostgresRunStore(ctx, config.PostgresStore{
+				DSN:                fixture.DSN,
+				MaxOpenConnections: 4,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -136,7 +159,12 @@ func TestPostgresPipelineCrashMatrix(t *testing.T) {
 			before := len(producer.messages)
 			req.Limits.CPUms++
 			conflictPayload, _ := kafka.EncodeRunRequest(req)
-			consumer.messages = append(consumer.messages, kafka.Message{Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: conflictPayload, Offset: 2})
+			consumer.messages = append(consumer.messages, kafka.Message{
+				Topic:  cfg.Kafka.Topics.Requests,
+				Key:    []byte(req.SubmissionID),
+				Value:  conflictPayload,
+				Offset: 2,
+			})
 			if err = worker.ProcessOnce(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -147,10 +175,22 @@ func TestPostgresPipelineCrashMatrix(t *testing.T) {
 			if err != nil || !ok || after.Status != known.Status || !after.CreatedAt.Equal(known.CreatedAt) {
 				t.Fatal("conflict changed terminal")
 			}
-			secondConsumer := &pipelineConsumer{messages: []kafka.Message{{Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: payload, Offset: 1}}}
+			secondConsumer := &pipelineConsumer{
+				messages: []kafka.Message{{
+					Topic:  cfg.Kafka.Topics.Requests,
+					Key:    []byte(req.SubmissionID),
+					Value:  payload,
+					Offset: 1,
+				}},
+			}
 			secondProducer := &pipelineProducer{}
 			cfg.App.WorkerID += "-restarted"
-			second, err := app.NewWorkerWithDeps(cfg, observability.NewLogger("error", "json", nil), app.WorkerDeps{Consumer: secondConsumer, Producer: secondProducer, RunStore: restarted, Executor: executor})
+			second, err := app.NewWorkerWithDeps(cfg, observability.NewLogger("error", "json", nil), app.WorkerDeps{
+				Consumer: secondConsumer,
+				Producer: secondProducer,
+				RunStore: restarted,
+				Executor: executor,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}

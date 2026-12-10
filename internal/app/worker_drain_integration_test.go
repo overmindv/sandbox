@@ -44,8 +44,11 @@ func TestKafkaWorkerDrain(t *testing.T) {
 			cfg.Kafka.GroupID = prefix
 			cfg.Kafka.Consumer.AutoOffsetReset = "earliest"
 			cfg.Kafka.Topics = config.KafkaTopics{
-				Requests: prefix + ".requests", Retry: prefix + ".retry", Events: prefix + ".events",
-				Results: prefix + ".results", DeadLetter: prefix + ".deadletter",
+				Requests:   prefix + ".requests",
+				Retry:      prefix + ".retry",
+				Events:     prefix + ".events",
+				Results:    prefix + ".results",
+				DeadLetter: prefix + ".deadletter",
 			}
 			cfg.Storage.Type = "postgres"
 			cfg.Storage.Postgres.DSN = dsn
@@ -54,8 +57,14 @@ func TestKafkaWorkerDrain(t *testing.T) {
 			}
 			createDrainTopics(t, ctx, broker, cfg.Kafka.Topics)
 
-			input := &kafkago.Writer{Addr: kafkago.TCP(broker), RequiredAcks: kafkago.RequireAll}
-			output := kafkago.NewReader(kafkago.ReaderConfig{Brokers: []string{broker}, Topic: cfg.Kafka.Topics.Results})
+			input := &kafkago.Writer{
+				Addr:         kafkago.TCP(broker),
+				RequiredAcks: kafkago.RequireAll,
+			}
+			output := kafkago.NewReader(kafkago.ReaderConfig{
+				Brokers: []string{broker},
+				Topic:   cfg.Kafka.Topics.Results,
+			})
 			defer closeKafkaFixture(t, input, output)
 			first := sendDrainRequest(t, ctx, input, cfg.Kafka.Topics.Requests, prefix+"-1")
 			second := sendDrainRequest(t, ctx, input, cfg.Kafka.Topics.Requests, prefix+"-2")
@@ -119,12 +128,20 @@ func TestKafkaWorkerDrain(t *testing.T) {
 
 func createDrainTopics(t *testing.T, ctx context.Context, broker string, names config.KafkaTopics) {
 	t.Helper()
-	client := &kafkago.Client{Addr: kafkago.TCP(broker)}
+	client := &kafkago.Client{
+		Addr: kafkago.TCP(broker),
+	}
 	var topics []kafkago.TopicConfig
 	for _, name := range []string{names.Requests, names.Retry, names.Events, names.Results, names.DeadLetter} {
-		topics = append(topics, kafkago.TopicConfig{Topic: name, NumPartitions: 1, ReplicationFactor: 1})
+		topics = append(topics, kafkago.TopicConfig{
+			Topic:             name,
+			NumPartitions:     1,
+			ReplicationFactor: 1,
+		})
 	}
-	resp, err := client.CreateTopics(ctx, &kafkago.CreateTopicsRequest{Topics: topics})
+	resp, err := client.CreateTopics(ctx, &kafkago.CreateTopicsRequest{
+		Topics: topics,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,8 +158,15 @@ func newLiveDrainWorker(t *testing.T, cfg config.Config, executor execution.Exec
 	if err != nil {
 		t.Fatal(err)
 	}
-	observed := &drainConsumer{Consumer: consumer, closed: make(chan struct{})}
-	w, err := app.NewWorkerWithDeps(cfg, nil, app.WorkerDeps{Consumer: observed, Producer: producer, Executor: executor})
+	observed := &drainConsumer{
+		Consumer: consumer,
+		closed:   make(chan struct{}),
+	}
+	w, err := app.NewWorkerWithDeps(cfg, nil, app.WorkerDeps{
+		Consumer: observed,
+		Producer: producer,
+		Executor: executor,
+	})
 	if err != nil {
 		closeKafkaFixture(t, consumer, producer)
 		t.Fatal(err)
@@ -159,7 +183,11 @@ func sendDrainRequest(t *testing.T, ctx context.Context, writer *kafkago.Writer,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := writer.WriteMessages(ctx, kafkago.Message{Topic: topic, Key: []byte(req.SubmissionID), Value: value}); err != nil {
+	if err := writer.WriteMessages(ctx, kafkago.Message{
+		Topic: topic,
+		Key:   []byte(req.SubmissionID),
+		Value: value,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	return req.AttemptID

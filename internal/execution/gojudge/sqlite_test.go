@@ -16,9 +16,11 @@ import (
 
 func TestSQLiteCaseErrors(t *testing.T) {
 	cases := []struct {
-		name, adapter, code string
-		exit                int
-		status              contracts.ExecutionStatus
+		name    string
+		adapter string
+		code    string
+		exit    int
+		status  contracts.ExecutionStatus
 	}{
 		{"fixture", sqlite.AdapterName, "checker_error", sqlite.FixtureExitCode, contracts.StatusInternalError},
 		{"output", sqlite.AdapterName, "ole", sqlite.OutputExitCode, contracts.StatusOutputLimitExceeded},
@@ -26,8 +28,13 @@ func TestSQLiteCaseErrors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			res := ExecutionResultFromResponseBatch(execution.ExecutionCommand{Adapter: tc.adapter}, []Result{
-				{Status: StatusNonzeroExitStatus, ExitStatus: tc.exit},
+			res := ExecutionResultFromResponseBatch(execution.ExecutionCommand{
+				Adapter: tc.adapter,
+			}, []Result{
+				{
+					Status:     StatusNonzeroExitStatus,
+					ExitStatus: tc.exit,
+				},
 			})
 			if res.Status != tc.status || res.Error == nil || res.Error.Code != tc.code || res.Cases[0].Status != tc.status {
 				t.Error("unexpected SQLite case mapping", res)
@@ -46,9 +53,12 @@ func TestLiveGoJudgeSQLite(t *testing.T) {
 	}
 	fixture := `{"ordered":false,"tables":[{"name":"items","columns":[{"name":"id","type":"INTEGER"}],"rows":[[2],[1],[2]]}]}`
 	for _, tc := range []struct {
-		name, query, stdout string
-		cpuMS, budget       int
-		status              contracts.ExecutionStatus
+		name   string
+		query  string
+		stdout string
+		cpuMS  int
+		budget int
+		status contracts.ExecutionStatus
 	}{
 		{"select", "SELECT id FROM items ORDER BY id DESC", "[[1],[2],[2]]", 1000, 2048, contracts.StatusOK},
 		{"write rejected", "UPDATE items SET id = 0", "", 1000, 2048, contracts.StatusRuntimeError},
@@ -59,17 +69,35 @@ func TestLiveGoJudgeSQLite(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := contracts.RunRequest{
 				AttemptID: "sqlite-live",
-				Language:  contracts.LanguageSpec{ID: "sqlite", Version: "3.46"},
-				Code: contracts.CodeSpec{Files: []contracts.SourceFile{{
-					Path: "solution.sql", ContentB64: base64.StdEncoding.EncodeToString([]byte(tc.query)),
-				}}},
-				Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{fixture}},
+				Language: contracts.LanguageSpec{
+					ID:      "sqlite",
+					Version: "3.46",
+				},
+				Code: contracts.CodeSpec{
+					Files: []contracts.SourceFile{{
+						Path:       "solution.sql",
+						ContentB64: base64.StdEncoding.EncodeToString([]byte(tc.query)),
+					}},
+				},
+				Execution: &contracts.ExecutionSpec{
+					Mode:   contracts.ExecutionMode,
+					Inputs: []string{fixture},
+				},
 				Limits: contracts.Limits{
-					CPUms: tc.cpuMS, Wallms: 2000, MemoryMB: 128, PIDs: 32, StdoutBytes: tc.budget, StderrBytes: 1024,
+					CPUms:       tc.cpuMS,
+					Wallms:      2000,
+					MemoryMB:    128,
+					PIDs:        32,
+					StdoutBytes: tc.budget,
+					StderrBytes: 1024,
 				},
 			}
 			cmd, err := (sqlite.Adapter{}).BuildCommand(t.Context(), req, languages.ResolvedLanguage{
-				Version: config.LanguageVersionConfig{FilePolicy: config.LanguageFilePolicy{DefaultEntrypoint: "solution.sql"}},
+				Version: config.LanguageVersionConfig{
+					FilePolicy: config.LanguageFilePolicy{
+						DefaultEntrypoint: "solution.sql",
+					},
+				},
 			})
 			if err != nil {
 				t.Fatal(err)

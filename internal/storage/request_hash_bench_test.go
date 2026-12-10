@@ -22,7 +22,10 @@ func BenchmarkMemoryReserveHash(b *testing.B) {
 			content := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("pass\n", 13107)))
 			req.Code.Files = make([]contracts.SourceFile, 16)
 			for i := range req.Code.Files {
-				req.Code.Files[i] = contracts.SourceFile{Path: fmt.Sprintf("part_%02d.py", i), ContentB64: content}
+				req.Code.Files[i] = contracts.SourceFile{
+					Path:       fmt.Sprintf("part_%02d.py", i),
+					ContentB64: content,
+				}
 			}
 			req.Code.Files[0].Path = req.Code.Entrypoint
 		}

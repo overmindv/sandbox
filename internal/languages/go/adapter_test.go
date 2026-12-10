@@ -23,6 +23,7 @@ func TestBuildCommandGeneratesGoTestWorkspace(t *testing.T) {
 	command, err := registry.BuildCommand(context.Background(), validGoRunRequest())
 	if err != nil {
 		t.Errorf("build command: %v", err)
+
 		return
 	}
 
@@ -74,6 +75,7 @@ func TestBuildCommandKeepsUserGoMod(t *testing.T) {
 	command, err := registry.BuildCommand(context.Background(), req)
 	if err != nil {
 		t.Errorf("build command: %v", err)
+
 		return
 	}
 
@@ -107,14 +109,16 @@ func TestBuildCommandRejectsDisallowedGoExtension(t *testing.T) {
 }
 
 func TestParseGoTestResultPassed(t *testing.T) {
-	result := ParseGoTestResult(GoTestResultInput{Raw: execution.RawExecutionResult{
-		ExitCode: 0,
-		Stdout: strings.Join([]string{
-			`{"Action":"run","Package":"sandbox","Test":"TestAdd"}`,
-			`{"Action":"pass","Package":"sandbox","Test":"TestAdd","Elapsed":0.002}`,
-			`{"Action":"pass","Package":"sandbox","Elapsed":0.003}`,
-		}, "\n"),
-	}})
+	result := ParseGoTestResult(GoTestResultInput{
+		Raw: execution.RawExecutionResult{
+			ExitCode: 0,
+			Stdout: strings.Join([]string{
+				`{"Action":"run","Package":"sandbox","Test":"TestAdd"}`,
+				`{"Action":"pass","Package":"sandbox","Test":"TestAdd","Elapsed":0.002}`,
+				`{"Action":"pass","Package":"sandbox","Elapsed":0.003}`,
+			}, "\n"),
+		},
+	})
 
 	if result.Status != contracts.StatusPassed {
 		t.Errorf("expected passed, got %q", result.Status)
@@ -125,14 +129,16 @@ func TestParseGoTestResultPassed(t *testing.T) {
 }
 
 func TestParseGoTestResultFailed(t *testing.T) {
-	result := ParseGoTestResult(GoTestResultInput{Raw: execution.RawExecutionResult{
-		ExitCode: 1,
-		Stdout: strings.Join([]string{
-			`{"Action":"run","Package":"sandbox","Test":"TestAdd"}`,
-			`{"Action":"fail","Package":"sandbox","Test":"TestAdd","Elapsed":0.004}`,
-			`{"Action":"fail","Package":"sandbox","Elapsed":0.005}`,
-		}, "\n"),
-	}})
+	result := ParseGoTestResult(GoTestResultInput{
+		Raw: execution.RawExecutionResult{
+			ExitCode: 1,
+			Stdout: strings.Join([]string{
+				`{"Action":"run","Package":"sandbox","Test":"TestAdd"}`,
+				`{"Action":"fail","Package":"sandbox","Test":"TestAdd","Elapsed":0.004}`,
+				`{"Action":"fail","Package":"sandbox","Elapsed":0.005}`,
+			}, "\n"),
+		},
+	})
 
 	if result.Status != contracts.StatusFailed {
 		t.Errorf("expected failed, got %q", result.Status)
@@ -146,10 +152,12 @@ func TestParseGoTestResultFailed(t *testing.T) {
 }
 
 func TestParseGoTestResultCompileError(t *testing.T) {
-	result := ParseGoTestResult(GoTestResultInput{Raw: execution.RawExecutionResult{
-		ExitCode: 1,
-		Stdout:   "# sandbox\n./solution.go:3:9: undefined: missing\nFAIL\tsandbox [build failed]\n",
-	}})
+	result := ParseGoTestResult(GoTestResultInput{
+		Raw: execution.RawExecutionResult{
+			ExitCode: 1,
+			Stdout:   "# sandbox\n./solution.go:3:9: undefined: missing\nFAIL\tsandbox [build failed]\n",
+		},
+	})
 
 	if result.Status != contracts.StatusCompileError {
 		t.Errorf("expected compile_error, got %q", result.Status)
@@ -160,10 +168,12 @@ func TestParseGoTestResultCompileError(t *testing.T) {
 }
 
 func TestParseGoTestResultTimeout(t *testing.T) {
-	result := ParseGoTestResult(GoTestResultInput{Raw: execution.RawExecutionResult{
-		TimedOut: true,
-		RunMS:    5000,
-	}})
+	result := ParseGoTestResult(GoTestResultInput{
+		Raw: execution.RawExecutionResult{
+			TimedOut: true,
+			RunMS:    5000,
+		},
+	})
 
 	if result.Status != contracts.StatusTimeLimitExceeded {
 		t.Errorf("expected tle, got %q", result.Status)
@@ -178,13 +188,16 @@ func testGoRegistry(t *testing.T) *languages.Registry {
 	manifest, err := languages.LoadManifest("configs/languages.yaml")
 	if err != nil {
 		t.Errorf("load manifest: %v", err)
+
 		return nil
 	}
 	registry, err := languages.NewRegistry(manifest, python.NewAdapter(), NewAdapter())
 	if err != nil {
 		t.Errorf("new registry: %v", err)
+
 		return nil
 	}
+
 	return registry
 }
 
@@ -243,5 +256,6 @@ func containsGoExecutionFile(files []execution.ExecutionFile, path string, kind 
 			return true
 		}
 	}
+
 	return false
 }

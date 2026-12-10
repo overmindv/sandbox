@@ -67,6 +67,7 @@ func BuildRunSnapshot(req contracts.RunRequest, createdAt time.Time) (RunSnapsho
 	}
 	snapshot.Files = files
 	snapshot.Tests = tests
+
 	return snapshot, nil
 }
 
@@ -82,6 +83,7 @@ func RequestHash(req contracts.RunRequest) (string, error) {
 		return "", err
 	}
 	sum := sha256.Sum256(payload)
+
 	return hex.EncodeToString(sum[:]), nil
 }
 
@@ -90,6 +92,7 @@ func StableUUID(parts ...string) string {
 	sum := sha1.Sum([]byte(joined))
 	sum[6] = (sum[6] & 0x0f) | 0x50
 	sum[8] = (sum[8] & 0x3f) | 0x80
+
 	return fmt.Sprintf("%x-%x-%x-%x-%x", sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
 }
 
@@ -113,6 +116,7 @@ func buildRunFiles(runID string, req contracts.RunRequest, createdAt time.Time) 
 		}
 		records = append(records, record)
 	}
+
 	return records, nil
 }
 
@@ -163,12 +167,14 @@ func buildRunTests(runID string, req contracts.RunRequest, createdAt time.Time) 
 				CreatedAt:  createdAt,
 			})
 		}
+
 		return records, nil
 	case contracts.TestSourceObjectStorage:
 		payload, err := json.Marshal(req.Tests)
 		if err != nil {
 			return nil, err
 		}
+
 		return []RunTestRecord{
 			{
 				RunTestID:  StableUUID("run_test", runID, "object_storage", req.Tests.SuiteID, req.Tests.ChecksumSHA256),
@@ -201,6 +207,7 @@ func AttemptTestResultsFromRunResult(result contracts.RunResult, createdAt time.
 			CreatedAt:           createdAt,
 		})
 	}
+
 	return records
 }
 
@@ -216,6 +223,7 @@ func ArtifactsFromRunResult(runID string, result contracts.RunResult, createdAt 
 	} else if result.Logs.Stderr != "" {
 		records = append(records, logArtifact(runID, result.AttemptID, ArtifactKindStderr, result.Logs.Stderr, result.Logs.Truncated, createdAt))
 	}
+
 	return records
 }
 
@@ -232,6 +240,7 @@ func ResultOutboxEvent(runID string, result contracts.RunResult, topic string, c
 	if err != nil {
 		return OutboxEventRecord{}, err
 	}
+
 	return OutboxEventRecord{
 		EventID:       ResultOutboxEventID(result.AttemptID),
 		AggregateType: aggregateTypeAttempt,
@@ -256,6 +265,7 @@ func EmptyHeadersJSON() json.RawMessage {
 
 func logArtifact(runID string, attemptID string, kind ArtifactKind, content string, truncated bool, createdAt time.Time) ArtifactRecord {
 	sum := sha256.Sum256([]byte(content))
+
 	return ArtifactRecord{
 		ArtifactID:      StableUUID("artifact", attemptID, string(kind)),
 		RunID:           runID,
@@ -283,6 +293,7 @@ func artifactFromReference(runID string, attemptID string, kind ArtifactKind, re
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
+
 	return ArtifactRecord{
 		ArtifactID:      artifactID,
 		RunID:           runID,
@@ -313,6 +324,7 @@ func normalizeMetadata(metadata map[string]any) map[string]any {
 	for _, key := range keys {
 		normalized[key] = metadata[key]
 	}
+
 	return normalized
 }
 
@@ -325,6 +337,7 @@ func metadataString(metadata map[string]any, key string) string {
 	if !ok {
 		return ""
 	}
+
 	return text
 }
 
@@ -332,6 +345,7 @@ func metadataStringDefault(metadata map[string]any, key string, fallback string)
 	if value := metadataString(metadata, key); value != "" {
 		return value
 	}
+
 	return fallback
 }
 
@@ -340,5 +354,6 @@ func metadataUUID(metadata map[string]any, key string) string {
 	if storageUUIDPattern.MatchString(value) {
 		return value
 	}
+
 	return ""
 }

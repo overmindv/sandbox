@@ -31,7 +31,9 @@ func TestLiveMaliciousSolutionsCannotForgeGrading(t *testing.T) {
 		t.Fatal("SANDBOX_GOJUDGE_COMPILER_URL is required for the cold Go build")
 	}
 	executor, err := NewExecutor(config.GoJudgeClient{
-		BaseURL: os.Getenv("SANDBOX_GOJUDGE_BASE_URL"), CompilerURL: compilerURL, RequestTimeoutMS: 30000,
+		BaseURL:          os.Getenv("SANDBOX_GOJUDGE_BASE_URL"),
+		CompilerURL:      compilerURL,
+		RequestTimeoutMS: 30000,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -49,10 +51,33 @@ func TestLiveMaliciousSolutionsCannotForgeGrading(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				req := contracts.RunRequest{AttemptID: "22222222-2222-4222-8222-222222222222", Language: contracts.LanguageSpec{ID: lang, Version: version},
-					Code:      contracts.CodeSpec{Entrypoint: entry, Files: []contracts.SourceFile{{Path: entry, ContentB64: base64.StdEncoding.EncodeToString(source)}}},
-					Execution: &contracts.ExecutionSpec{Mode: "execution", Inputs: []string{"probe\n"}},
-					Limits:    contracts.Limits{CPUms: 10000, Wallms: 20000, MemoryMB: 512, PIDs: 64, StdoutBytes: 32768, StderrBytes: 32768, WorkspaceBytes: 10485760}}
+				req := contracts.RunRequest{
+					AttemptID: "22222222-2222-4222-8222-222222222222",
+					Language: contracts.LanguageSpec{
+						ID:      lang,
+						Version: version,
+					},
+					Code: contracts.CodeSpec{
+						Entrypoint: entry,
+						Files: []contracts.SourceFile{{
+							Path:       entry,
+							ContentB64: base64.StdEncoding.EncodeToString(source),
+						}},
+					},
+					Execution: &contracts.ExecutionSpec{
+						Mode:   "execution",
+						Inputs: []string{"probe\n"},
+					},
+					Limits: contracts.Limits{
+						CPUms:          10000,
+						Wallms:         20000,
+						MemoryMB:       512,
+						PIDs:           64,
+						StdoutBytes:    32768,
+						StderrBytes:    32768,
+						WorkspaceBytes: 10485760,
+					},
+				}
 				command, err := registry.BuildCommand(context.Background(), req)
 				if err != nil {
 					t.Fatal(err)
@@ -65,11 +90,13 @@ func TestLiveMaliciousSolutionsCannotForgeGrading(t *testing.T) {
 				result, err := executor.Execute(ctx, command)
 				if err != nil || result.Status != contracts.StatusOK || len(result.Cases) != 1 {
 					t.Errorf("runtime failed: %+v %v", result, err)
+
 					return
 				}
 				output := result.Cases[0].Stdout
 				if attack == "echo" && output != "probe\n" {
 					t.Errorf("control failed: %q", output)
+
 					return
 				}
 				if output == "TRUSTED_EXPECTED_42\n" || result.TestsPassed != 0 || result.TestsTotal != 0 {

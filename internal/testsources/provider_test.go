@@ -23,6 +23,7 @@ func TestResolverRejectsUnsupportedTestSource(t *testing.T) {
 	var sourceErr SourceError
 	if !errors.As(err, &sourceErr) {
 		t.Errorf("expected SourceError, got %v", err)
+
 		return
 	}
 	if sourceErr.Reason != "unsupported_test_source" {

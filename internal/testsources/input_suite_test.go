@@ -14,13 +14,30 @@ import (
 func TestPrivateInputSuite(t *testing.T) {
 	store := objectstore.NewMemoryStore("private")
 	payload := []byte(`{"schema_version":"sandbox.inputs.v1","suite_id":"39b81f29-9d03-4b1a-bdce-af9931eea612","version":"1","inputs":["hello","secret"]}`)
-	ref := contracts.InputSuiteReference{SuiteID: "39b81f29-9d03-4b1a-bdce-af9931eea612", Version: "1", ChecksumSHA256: SHA256Hex(payload)}
+	ref := contracts.InputSuiteReference{
+		SuiteID:        "39b81f29-9d03-4b1a-bdce-af9931eea612",
+		Version:        "1",
+		ChecksumSHA256: SHA256Hex(payload),
+	}
 	key := "suites/" + ref.SuiteID + "/1/suite.json"
-	if _, err := store.Put(context.Background(), objectstore.Object{Bucket: "private", Key: key, Content: payload}); err != nil {
+	if _, err := store.Put(context.Background(), objectstore.Object{
+		Bucket:  "private",
+		Key:     key,
+		Content: payload,
+	}); err != nil {
 		t.Fatal(err)
 	}
-	resolver := NewResolver(NewObjectStorageProvider(config.ObjectStorageTestsConfig{Bucket: "private", KeyPrefix: "suites", MaxBytes: 1024}, store))
-	req := contracts.RunRequest{Execution: &contracts.ExecutionSpec{Mode: "execution", Suite: &ref}}
+	resolver := NewResolver(NewObjectStorageProvider(config.ObjectStorageTestsConfig{
+		Bucket:    "private",
+		KeyPrefix: "suites",
+		MaxBytes:  1024,
+	}, store))
+	req := contracts.RunRequest{
+		Execution: &contracts.ExecutionSpec{
+			Mode:  "execution",
+			Suite: &ref,
+		},
+	}
 	resolved, err := resolver.Resolve(context.Background(), req)
 	if err != nil || len(resolved.Execution.Inputs) != 2 || resolved.Execution.Suite != nil || !resolved.PrivateInputs || contracts.DiagnosticsVisibilityForRequest(resolved) != "private" {
 		t.Fatalf("resolve: %v", err)
@@ -45,8 +62,15 @@ func TestPrivateInputSuite(t *testing.T) {
 			if kind != "checksum" {
 				changed.ChecksumSHA256 = SHA256Hex(data)
 			}
-			_, _ = store.Put(context.Background(), objectstore.Object{Bucket: "private", Key: key, Content: data})
-			req.Execution = &contracts.ExecutionSpec{Mode: "execution", Suite: &changed}
+			_, _ = store.Put(context.Background(), objectstore.Object{
+				Bucket:  "private",
+				Key:     key,
+				Content: data,
+			})
+			req.Execution = &contracts.ExecutionSpec{
+				Mode:  "execution",
+				Suite: &changed,
+			}
 			if _, err := resolver.Resolve(context.Background(), req); err == nil {
 				t.Fatal("invalid manifest accepted")
 			}
@@ -72,10 +96,17 @@ func TestSharedGradedFixture(t *testing.T) {
 	}
 	store := objectstore.NewMemoryStore("private")
 	ref := req.Execution.Suite
-	if _, err = store.Put(context.Background(), objectstore.Object{Bucket: "private", Key: ref.SuiteID + "/" + ref.Version + "/suite.json", Content: manifest}); err != nil {
+	if _, err = store.Put(context.Background(), objectstore.Object{
+		Bucket:  "private",
+		Key:     ref.SuiteID + "/" + ref.Version + "/suite.json",
+		Content: manifest,
+	}); err != nil {
 		t.Fatal(err)
 	}
-	resolver := NewResolver(NewObjectStorageProvider(config.ObjectStorageTestsConfig{Bucket: "private", MaxBytes: 4096}, store))
+	resolver := NewResolver(NewObjectStorageProvider(config.ObjectStorageTestsConfig{
+		Bucket:   "private",
+		MaxBytes: 4096,
+	}, store))
 	resolved, err := resolver.Resolve(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
@@ -90,10 +121,24 @@ func TestSharedGradedFixture(t *testing.T) {
 }
 
 func TestPrivateSuiteRejectsUnpinnedAndUnsafeRefs(t *testing.T) {
-	store := &countingStore{inner: objectstore.NewMemoryStore("private")}
-	provider := NewObjectStorageProvider(config.ObjectStorageTestsConfig{Bucket: "private", KeyPrefix: "suites"}, store)
+	store := &countingStore{
+		inner: objectstore.NewMemoryStore("private"),
+	}
+	provider := NewObjectStorageProvider(config.ObjectStorageTestsConfig{
+		Bucket:    "private",
+		KeyPrefix: "suites",
+	}, store)
 	for _, version := range []string{"", "latest", "../1", "1/../../outside", "https://foreign"} {
-		req := contracts.RunRequest{Execution: &contracts.ExecutionSpec{Mode: "execution", Suite: &contracts.InputSuiteReference{SuiteID: "39b81f29-9d03-4b1a-bdce-af9931eea612", Version: version, ChecksumSHA256: SHA256Hex(nil)}}}
+		req := contracts.RunRequest{
+			Execution: &contracts.ExecutionSpec{
+				Mode: "execution",
+				Suite: &contracts.InputSuiteReference{
+					SuiteID:        "39b81f29-9d03-4b1a-bdce-af9931eea612",
+					Version:        version,
+					ChecksumSHA256: SHA256Hex(nil),
+				},
+			},
+		}
 		if _, err := provider.ResolveInputs(context.Background(), req); err == nil {
 			t.Fatalf("accepted %q", version)
 		}

@@ -62,12 +62,14 @@ func (s *MetricsServer) Start(ctx context.Context) error {
 	go func() {
 		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			s.errCh <- err
+
 			return
 		}
 		s.errCh <- nil
 	}()
 
 	s.logger.Info(ctx, "metrics server started", "addr", listener.Addr().String())
+
 	return nil
 }
 
@@ -91,6 +93,7 @@ func (s *MetricsServer) Shutdown(ctx context.Context) error {
 		}
 	default:
 	}
+
 	return err
 }
 
@@ -100,6 +103,7 @@ func (s *MetricsServer) Addr() string {
 	if s.listener == nil {
 		return ""
 	}
+
 	return s.listener.Addr().String()
 }
 
@@ -181,6 +185,7 @@ func (s *MetricsServer) render() string {
 	writeGauge(&b, "sandbox_test_suite_cache_bytes", snapshot.TestCacheBytes)
 	writeHelp(&b, "sandbox_test_suite_cache_evictions_total", "counter", "Test suites evicted by capacity or TTL.")
 	fmt.Fprintf(&b, "sandbox_test_suite_cache_evictions_total %d\n", snapshot.TestCacheEvictions)
+
 	return b.String()
 }
 
@@ -194,6 +199,7 @@ func slotUtilization(slots scheduler.SlotStats, capacity int) int {
 			percent = max(percent, slots.ByLanguage[language]*100/capacity)
 		}
 	}
+
 	return percent
 }
 
@@ -236,6 +242,7 @@ func sortedIntKeys(values map[string]int) []string {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+
 	return keys
 }
 
@@ -245,6 +252,7 @@ func sortedInt64Keys(values map[string]int64) []string {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+
 	return keys
 }
 
@@ -254,6 +262,7 @@ func sortedDurationKeys(values map[string]observability.DurationStats) []string 
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+
 	return keys
 }
 
@@ -261,5 +270,6 @@ func escapeLabelValue(value string) string {
 	value = strings.ReplaceAll(value, `\`, `\\`)
 	value = strings.ReplaceAll(value, "\n", `\n`)
 	value = strings.ReplaceAll(value, `"`, `\"`)
+
 	return value
 }

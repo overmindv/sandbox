@@ -47,6 +47,7 @@ func (e *Executor) executeCompiledTypeScript(ctx context.Context, command execut
 	if limit := command.RuntimeLimits.WorkspaceBytes; limit > 0 && workspace > limit {
 		return tsArtifactLimit(execution.ExecutionResult{}), nil
 	}
+
 	return e.runCompiledArtifact(ctx, compileCtx, command, run, tsjob.BundleName, command.Argv, nil,
 		func(ctx context.Context, runner *Client) (string, error) {
 			return runner.putNamedArtifact(ctx, tsjob.BundleName, bundle)
@@ -59,15 +60,22 @@ func (e *Executor) buildTypeScript(ctx context.Context, command execution.Execut
 	build := execution.ExecutionCommand{
 		Argv: command.CompileArgv,
 		RuntimeLimits: execution.RuntimeLimits{
-			CPUms: 8000, WallMS: int(tsCompileWall / time.Millisecond), MemoryBytes: 512 << 20, PIDs: 32,
-			StdoutBytes: min(32768, command.RuntimeLimits.StdoutBytes), StderrBytes: min(32768, command.RuntimeLimits.StderrBytes),
+			CPUms:       8000,
+			WallMS:      int(tsCompileWall / time.Millisecond),
+			MemoryBytes: 512 << 20,
+			PIDs:        32,
+			StdoutBytes: min(32768, command.RuntimeLimits.StdoutBytes),
+			StderrBytes: min(32768, command.RuntimeLimits.StderrBytes),
 		},
 	}
 	cmd := baseCommand(build, input, nil, tsjob.MaxBundleBytes, "")
 	cmd.CopyOutCached = []string{optionalCopyOut(tsjob.BundleName)}
 	compiler, closeCompiler := e.compiler.fileSession()
 	defer closeCompiler()
-	results, err := compiler.Run(ctx, Request{RequestID: id, Cmd: []Command{cmd}})
+	results, err := compiler.Run(ctx, Request{
+		RequestID: id,
+		Cmd:       []Command{cmd},
+	})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -80,6 +88,7 @@ func (e *Executor) buildTypeScript(ctx context.Context, command execution.Execut
 	switch result.Status {
 	case StatusAccepted:
 		data, err := compiler.readArtifact(ctx, artifactID, tsjob.MaxBundleBytes)
+
 		return data, nil, err
 	case StatusFileError, StatusInternalError:
 		return nil, nil, fmt.Errorf("%w: TypeScript compiler could not run", ErrInfrastructure)
@@ -96,6 +105,7 @@ func (e *Executor) buildTypeScript(ctx context.Context, command execution.Execut
 		default:
 			return nil, nil, fmt.Errorf("%w: TypeScript compiler could not prepare output", ErrInfrastructure)
 		}
+
 		return nil, &verdict, nil
 	}
 }

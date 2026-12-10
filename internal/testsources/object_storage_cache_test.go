@@ -23,6 +23,7 @@ func TestSuiteCacheDefaultBound(t *testing.T) {
 			stats := provider.CacheStats()
 			if stats.Items > 128 || stats.Bytes > config.DefaultTestsCacheMaxBytes {
 				t.Errorf("cache exceeded defaults at write %d", i)
+
 				return
 			}
 		}
@@ -108,7 +109,9 @@ func TestSuiteCacheReadDoesNotExtendTTL(t *testing.T) {
 }
 
 func TestSuiteCacheOversizedEntryExecutesWithoutCaching(t *testing.T) {
-	store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
+	store := &countingStore{
+		inner: objectstore.NewMemoryStore("tests"),
+	}
 	suite := validSuite()
 	payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
 	if !ok {
@@ -158,6 +161,7 @@ func TestSuiteCacheConcurrentResolve(t *testing.T) {
 					resolved, err := provider.Resolve(t.Context(), req)
 					if err != nil || len(resolved.Tests.Files) != 1 {
 						t.Errorf("concurrent resolve: %v", err)
+
 						return
 					}
 					resolved.Tests.Files[0].Path = "changed.py"
@@ -179,6 +183,7 @@ func TestSuiteCacheIgnoresStoppedTimerCallback(t *testing.T) {
 	var callbacks []func()
 	provider.afterFunc = func(_ time.Duration, fn func()) cacheTimer {
 		callbacks = append(callbacks, fn)
+
 		return &stoppedCacheTimer{}
 	}
 	provider.putCached("a", validSuite(), "checksum")
@@ -186,6 +191,7 @@ func TestSuiteCacheIgnoresStoppedTimerCallback(t *testing.T) {
 	provider.putCached("b", validSuite(), "checksum")
 	if len(callbacks) != 2 {
 		t.Errorf("expected timer replacement, got %d callbacks", len(callbacks))
+
 		return
 	}
 	generation := provider.cacheTimerGeneration
@@ -209,7 +215,11 @@ func TestSuiteCacheDisabledAndPolicyBounds(t *testing.T) {
 			t.Error("disabled cache retained data or scheduled a timer")
 		}
 	}
-	policy := CachePolicyFromConfig(config.ObjectStorageTestsConfig{CacheTTLMS: int(^uint(0) >> 1), CacheMaxEntries: int(^uint(0) >> 1), CacheMaxBytes: int(^uint(0) >> 1)})
+	policy := CachePolicyFromConfig(config.ObjectStorageTestsConfig{
+		CacheTTLMS:      int(^uint(0) >> 1),
+		CacheMaxEntries: int(^uint(0) >> 1),
+		CacheMaxBytes:   int(^uint(0) >> 1),
+	})
 	if !policy.Enabled || policy.TTL <= 0 || policy.MaxEntries != config.HardMaxTestsCacheEntries || policy.MaxBytes != config.HardMaxTestsCacheBytes {
 		t.Error("direct constructor bypassed hard limits")
 	}

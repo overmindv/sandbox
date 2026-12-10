@@ -24,6 +24,7 @@ func TestBuildCommandGeneratesPytestWorkspace(t *testing.T) {
 	command, err := registry.BuildCommand(context.Background(), validPythonRunRequest())
 	if err != nil {
 		t.Errorf("build command: %v", err)
+
 		return
 	}
 
@@ -131,14 +132,16 @@ func TestBuildCommandRejectsTooManyFiles(t *testing.T) {
 }
 
 func TestParsePytestResultPassed(t *testing.T) {
-	result := ParsePytestResult(PytestResultInput{Raw: execution.RawExecutionResult{
-		ExitCode: 0,
-		ReportFiles: reportFile(`{
+	result := ParsePytestResult(PytestResultInput{
+		Raw: execution.RawExecutionResult{
+			ExitCode: 0,
+			ReportFiles: reportFile(`{
 			"schema_version":"sandbox.pytest.report.v1",
 			"exitstatus":0,
 			"tests":[{"name":"test_solution.py::test_add","status":"passed","duration_ms":2}]
 		}`),
-	}})
+		},
+	})
 
 	if result.Status != contracts.StatusPassed {
 		t.Errorf("expected passed, got %q", result.Status)
@@ -149,9 +152,10 @@ func TestParsePytestResultPassed(t *testing.T) {
 }
 
 func TestParsePytestResultFailed(t *testing.T) {
-	result := ParsePytestResult(PytestResultInput{Raw: execution.RawExecutionResult{
-		ExitCode: 1,
-		ReportFiles: reportFile(`{
+	result := ParsePytestResult(PytestResultInput{
+		Raw: execution.RawExecutionResult{
+			ExitCode: 1,
+			ReportFiles: reportFile(`{
 			"schema_version":"sandbox.pytest.report.v1",
 			"exitstatus":1,
 			"tests":[
@@ -159,7 +163,8 @@ func TestParsePytestResultFailed(t *testing.T) {
 				{"name":"test_solution.py::test_subtract","status":"failed","duration_ms":2,"message":"assert 1 == 2"}
 			]
 		}`),
-	}})
+		},
+	})
 
 	if result.Status != contracts.StatusFailed {
 		t.Errorf("expected failed, got %q", result.Status)
@@ -173,15 +178,17 @@ func TestParsePytestResultFailed(t *testing.T) {
 }
 
 func TestParsePytestResultSyntaxError(t *testing.T) {
-	result := ParsePytestResult(PytestResultInput{Raw: execution.RawExecutionResult{
-		ExitCode: 2,
-		Stderr:   "SyntaxError: invalid syntax",
-		ReportFiles: reportFile(`{
+	result := ParsePytestResult(PytestResultInput{
+		Raw: execution.RawExecutionResult{
+			ExitCode: 2,
+			Stderr:   "SyntaxError: invalid syntax",
+			ReportFiles: reportFile(`{
 			"schema_version":"sandbox.pytest.report.v1",
 			"exitstatus":2,
 			"tests":[{"name":"collection","status":"error","message":"SyntaxError: invalid syntax"}]
 		}`),
-	}})
+		},
+	})
 
 	if result.Status != contracts.StatusCompileError {
 		t.Errorf("expected compile_error, got %q", result.Status)
@@ -192,10 +199,12 @@ func TestParsePytestResultSyntaxError(t *testing.T) {
 }
 
 func TestParsePytestResultTimeout(t *testing.T) {
-	result := ParsePytestResult(PytestResultInput{Raw: execution.RawExecutionResult{
-		TimedOut: true,
-		RunMS:    5000,
-	}})
+	result := ParsePytestResult(PytestResultInput{
+		Raw: execution.RawExecutionResult{
+			TimedOut: true,
+			RunMS:    5000,
+		},
+	})
 
 	if result.Status != contracts.StatusTimeLimitExceeded {
 		t.Errorf("expected tle, got %q", result.Status)
@@ -206,10 +215,12 @@ func TestParsePytestResultTimeout(t *testing.T) {
 }
 
 func TestParsePytestResultMemoryExceeded(t *testing.T) {
-	result := ParsePytestResult(PytestResultInput{Raw: execution.RawExecutionResult{
-		MemoryExceeded:  true,
-		MemoryPeakBytes: 128 * 1024 * 1024,
-	}})
+	result := ParsePytestResult(PytestResultInput{
+		Raw: execution.RawExecutionResult{
+			MemoryExceeded:  true,
+			MemoryPeakBytes: 128 * 1024 * 1024,
+		},
+	})
 
 	if result.Status != contracts.StatusMemoryLimitExceeded {
 		t.Errorf("expected mle, got %q", result.Status)
@@ -220,10 +231,12 @@ func TestParsePytestResultMemoryExceeded(t *testing.T) {
 }
 
 func TestParsePytestResultOutputOverflow(t *testing.T) {
-	result := ParsePytestResult(PytestResultInput{Raw: execution.RawExecutionResult{
-		OutputExceeded: true,
-		Stdout:         strings.Repeat("x", 32),
-	}})
+	result := ParsePytestResult(PytestResultInput{
+		Raw: execution.RawExecutionResult{
+			OutputExceeded: true,
+			Stdout:         strings.Repeat("x", 32),
+		},
+	})
 
 	if result.Status != contracts.StatusOutputLimitExceeded {
 		t.Errorf("expected ole, got %q", result.Status)
@@ -238,13 +251,16 @@ func testPythonRegistry(t *testing.T) *languages.Registry {
 	manifest, err := languages.LoadManifest("configs/languages.yaml")
 	if err != nil {
 		t.Errorf("load manifest: %v", err)
+
 		return nil
 	}
 	registry, err := languages.NewRegistry(manifest, NewAdapter(), golang.NewAdapter())
 	if err != nil {
 		t.Errorf("new registry: %v", err)
+
 		return nil
 	}
+
 	return registry
 }
 
@@ -305,6 +321,7 @@ func containsString(values []string, target string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -314,5 +331,6 @@ func containsExecutionFile(files []execution.ExecutionFile, path string, kind ex
 			return true
 		}
 	}
+
 	return false
 }

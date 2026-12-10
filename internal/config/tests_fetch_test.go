@@ -12,6 +12,7 @@ func TestTestsConcurrentFetchesConfig(t *testing.T) {
 	cfg, err := Load(filepath.Join("..", "..", "configs", "local.yaml"))
 	if err != nil {
 		t.Error(err)
+
 		return
 	}
 	if cfg.Tests.ObjectStorage.MaxConcurrentFetches != 7 {

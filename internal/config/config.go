@@ -168,6 +168,7 @@ func (c GoJudgeTLS) Validate() error {
 		strings.TrimSpace(c.CertFile) == "" || strings.TrimSpace(c.KeyFile) == "") {
 		return errors.New("executor.gojudge.tls requires ca_file, cert_file and key_file together")
 	}
+
 	return nil
 }
 
@@ -434,12 +435,14 @@ func Load(path string) (Config, error) {
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
+
 	return cfg, nil
 }
 
 func decodeYAML(data []byte, target any) error {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
+
 	return decoder.Decode(target)
 }
 
@@ -456,6 +459,7 @@ func expandEnvDefaults(input string) string {
 		if len(parts) >= 4 {
 			return parts[3]
 		}
+
 		return ""
 	})
 }
@@ -931,6 +935,7 @@ func (cfg Config) Validate() error {
 	if len(errs) > 0 {
 		return errors.New(strings.Join(errs, "; "))
 	}
+
 	return nil
 }
 
@@ -948,6 +953,7 @@ func applyBoolEnv(name string, target *bool) error {
 		return fmt.Errorf("%s must be a boolean: %w", name, err)
 	}
 	*target = parsed
+
 	return nil
 }
 
@@ -961,6 +967,7 @@ func applyIntEnv(name string, target *int) error {
 		return fmt.Errorf("%s must be an integer: %w", name, err)
 	}
 	*target = parsed
+
 	return nil
 }
 
@@ -974,6 +981,7 @@ func applyFloatEnv(name string, target *float64) error {
 		return fmt.Errorf("%s must be a number: %w", name, err)
 	}
 	*target = parsed
+
 	return nil
 }
 
@@ -990,6 +998,7 @@ func applyMapIntEnv(name string, target map[string]int, key string) error {
 		return fmt.Errorf("%s must be an integer: %w", name, err)
 	}
 	target[key] = parsed
+
 	return nil
 }
 
@@ -1002,6 +1011,7 @@ func splitCSV(value string) []string {
 			result = append(result, part)
 		}
 	}
+
 	return result
 }
 

@@ -16,19 +16,28 @@ func TestClientDoesNotRepeatAmbiguousExecution(t *testing.T) {
 		attempts++
 		if attempts == 1 {
 			http.Error(w, "temporary", http.StatusInternalServerError)
+
 			return
 		}
 		_, _ = w.Write([]byte(`[{"status":"Accepted","exitStatus":0,"files":{"stdout":"","stderr":""}}]`))
 	}))
 	defer server.Close()
 
-	client, err := NewClient(config.GoJudgeClient{BaseURL: server.URL, RequestTimeoutMS: 1000})
+	client, err := NewClient(config.GoJudgeClient{
+		BaseURL:          server.URL,
+		RequestTimeoutMS: 1000,
+	})
 	if err != nil {
 		t.Errorf("new client: %v", err)
+
 		return
 	}
 
-	_, err = client.Run(context.Background(), Request{Cmd: []Command{{Args: []string{"python3"}}}})
+	_, err = client.Run(context.Background(), Request{
+		Cmd: []Command{{
+			Args: []string{"python3"},
+		}},
+	})
 	if !errors.Is(err, ErrInfrastructure) || attempts != 1 {
 		t.Fatalf("ambiguous execution repeated: calls=%d err=%v", attempts, err)
 	}
@@ -43,13 +52,21 @@ func TestClientDoesNotRetryRequestErrors(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(config.GoJudgeClient{BaseURL: server.URL, RequestTimeoutMS: 1000})
+	client, err := NewClient(config.GoJudgeClient{
+		BaseURL:          server.URL,
+		RequestTimeoutMS: 1000,
+	})
 	if err != nil {
 		t.Errorf("new client: %v", err)
+
 		return
 	}
 
-	_, err = client.Run(context.Background(), Request{Cmd: []Command{{Args: []string{"python3"}}}})
+	_, err = client.Run(context.Background(), Request{
+		Cmd: []Command{{
+			Args: []string{"python3"},
+		}},
+	})
 	if !errors.Is(err, ErrRequestFailed) {
 		t.Errorf("expected request failed error, got %v", err)
 	}
@@ -67,9 +84,13 @@ func TestClientHealthyUsesVersionEndpoint(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(config.GoJudgeClient{BaseURL: server.URL, RequestTimeoutMS: 1000})
+	client, err := NewClient(config.GoJudgeClient{
+		BaseURL:          server.URL,
+		RequestTimeoutMS: 1000,
+	})
 	if err != nil {
 		t.Errorf("new client: %v", err)
+
 		return
 	}
 	if !client.Healthy(context.Background()) {

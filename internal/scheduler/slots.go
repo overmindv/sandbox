@@ -89,7 +89,11 @@ func (p *SlotPool) TryAcquire(language string) (*Slot, bool) {
 
 	p.inFlight++
 	p.byLanguage[language]++
-	return &Slot{pool: p, language: language}, true
+
+	return &Slot{
+		pool:     p,
+		language: language,
+	}, true
 }
 
 func (s *Slot) Release() {
@@ -130,5 +134,6 @@ func cloneIntMap(source map[string]int) map[string]int {
 	for key, value := range source {
 		target[key] = value
 	}
+
 	return target
 }

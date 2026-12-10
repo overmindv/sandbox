@@ -47,6 +47,7 @@ func TestGoCompileTransfersBinaryAndPreservesRunLimits(t *testing.T) {
 			if err != nil {
 				t.Error(err)
 				w.WriteHeader(http.StatusBadRequest)
+
 				return
 			}
 			defer file.Close()
@@ -67,7 +68,10 @@ func TestGoCompileTransfersBinaryAndPreservesRunLimits(t *testing.T) {
 		}
 	})))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL, CompilerURL: compiler.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL:     runner.URL,
+		CompilerURL: compiler.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +119,10 @@ func TestGoCompilerFailureDoesNotRunCases(t *testing.T) {
 		t.Error("unexpected request to runner", r.URL.Path)
 	}))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL, CompilerURL: compiler.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL:     runner.URL,
+		CompilerURL: compiler.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +151,9 @@ func TestArtifactRejectsInvalidIDAndOversizedBody(t *testing.T) {
 		w.Header().Set("Content-Length", "8388609")
 	})))
 	defer srv.Close()
-	client, err := NewClient(config.GoJudgeClient{BaseURL: srv.URL})
+	client, err := NewClient(config.GoJudgeClient{
+		BaseURL: srv.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +172,9 @@ func TestFileSessionDoesNotReconnect(t *testing.T) {
 		_, _ = io.WriteString(w, `"ABCDEFGH"`)
 	})))
 	defer srv.Close()
-	client, err := NewClient(config.GoJudgeClient{BaseURL: srv.URL})
+	client, err := NewClient(config.GoJudgeClient{
+		BaseURL: srv.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +196,11 @@ func TestLiveGoJudgeCompilesOnceForMultipleCases(t *testing.T) {
 	if os.Getenv("SANDBOX_GOJUDGE_INTEGRATION") != "1" || compiler == "" || runner == "" {
 		t.Skip("requires a go-judge compiler and runner")
 	}
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner, CompilerURL: compiler, RequestTimeoutMS: 10000})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL:          runner,
+		CompilerURL:      compiler,
+		RequestTimeoutMS: 10000,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +238,11 @@ func BenchmarkLiveGoJudgeGoCases(b *testing.B) {
 	}
 	for _, name := range []string{"rebuild_per_case", "compile_once"} {
 		b.Run(name, func(b *testing.B) {
-			cfg := config.GoJudgeClient{BaseURL: runner, CompilerURL: compiler, RequestTimeoutMS: 70000}
+			cfg := config.GoJudgeClient{
+				BaseURL:          runner,
+				CompilerURL:      compiler,
+				RequestTimeoutMS: 70000,
+			}
 			cmd := goExecutionFixture()
 			cmd.Inputs = []string{"1 1\n", "2 2\n", "3 3\n", "4 4\n"}
 			if name == "rebuild_per_case" {
@@ -255,15 +274,31 @@ func BenchmarkLiveGoJudgeGoCases(b *testing.B) {
 
 func goExecutionFixture() execution.ExecutionCommand {
 	return execution.ExecutionCommand{
-		Mode: contracts.ExecutionMode, Adapter: "go", AttemptID: "go-multi",
-		Argv: []string{"go", "run", "."}, Inputs: []string{"2 2\n", "3 4\n"},
+		Mode:      contracts.ExecutionMode,
+		Adapter:   "go",
+		AttemptID: "go-multi",
+		Argv:      []string{"go", "run", "."},
+		Inputs:    []string{"2 2\n", "3 4\n"},
 		Files: []execution.ExecutionFile{
-			{Path: "go.mod", Kind: execution.FileKindBuild, Content: []byte("module smoke\n\ngo 1.26\n")},
-			{Path: "main.go", Kind: execution.FileKindSource, Content: []byte("package main; import \"fmt\"; func main() { var a,b int; fmt.Scan(&a,&b); fmt.Println(a+b) }")},
+			{
+				Path:    "go.mod",
+				Kind:    execution.FileKindBuild,
+				Content: []byte("module smoke\n\ngo 1.26\n"),
+			},
+			{
+				Path:    "main.go",
+				Kind:    execution.FileKindSource,
+				Content: []byte("package main; import \"fmt\"; func main() { var a,b int; fmt.Scan(&a,&b); fmt.Println(a+b) }"),
+			},
 		},
 		RuntimeLimits: execution.RuntimeLimits{
-			CPUms: 2000, WallMS: 5000, MemoryBytes: 128 << 20, PIDs: 32,
-			StdoutBytes: 32768, StderrBytes: 32768, WorkspaceBytes: 1 << 20,
+			CPUms:          2000,
+			WallMS:         5000,
+			MemoryBytes:    128 << 20,
+			PIDs:           32,
+			StdoutBytes:    32768,
+			StderrBytes:    32768,
+			WorkspaceBytes: 1 << 20,
 		},
 		CreatedAt: time.Now(),
 	}
@@ -277,7 +312,10 @@ type requestRecorder struct {
 
 func observeRequests(t *testing.T) *requestRecorder {
 	t.Helper()
-	return &requestRecorder{addr: make(map[string]bool)}
+
+	return &requestRecorder{
+		addr: make(map[string]bool),
+	}
 }
 
 func (c *requestRecorder) wrap(handler http.Handler) http.Handler {

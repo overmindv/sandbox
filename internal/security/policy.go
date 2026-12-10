@@ -71,6 +71,7 @@ func PolicyFromConfig(cfg config.Config) Policy {
 	policy.AllowAbsolutePaths = cfg.Security.Filesystem.AllowAbsolutePaths
 	policy.AllowParentSegments = cfg.Security.Filesystem.AllowParentSegments
 	policy.AllowSymlinks = cfg.Security.Filesystem.AllowSymlinks
+
 	return policy.withDefaults()
 }
 
@@ -89,6 +90,7 @@ func PolicyFromConfigAndLimits(cfg config.Config, limits config.LimitsRegistryCo
 		policy.MaxTestFiles = limits.Global.TestFilesMaxCount
 	}
 	policy.TruncateOutput = limits.Policy.TruncateOutputOnLimit
+
 	return policy.withDefaults()
 }
 
@@ -127,6 +129,7 @@ func ValidationOptionsFromLimits(limits config.LimitsRegistryConfig) contracts.V
 	if limits.HardMax.WorkspaceBytes > 0 {
 		options.HardMaxLimits.WorkspaceBytes = limits.HardMax.WorkspaceBytes
 	}
+
 	return options
 }
 
@@ -159,6 +162,7 @@ func (p Policy) withDefaults() Policy {
 	if p.MaxStderrBytes < 0 {
 		p.MaxStderrBytes = defaults.MaxStderrBytes
 	}
+
 	return p
 }
 
@@ -172,9 +176,14 @@ func (e ViolationError) Error() string {
 	if e.Field == "" {
 		return e.Code + ": " + e.Message
 	}
+
 	return e.Code + ": " + e.Field + ": " + e.Message
 }
 
 func violation(code string, field string, message string) ViolationError {
-	return ViolationError{Code: code, Field: field, Message: message}
+	return ViolationError{
+		Code:    code,
+		Field:   field,
+		Message: message,
+	}
 }

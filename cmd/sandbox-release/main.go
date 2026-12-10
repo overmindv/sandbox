@@ -43,6 +43,7 @@ func run(manifest, phase string, out io.Writer) error {
 		if err != nil {
 			return nil, fmt.Errorf("read %s from Sandbox commit: %w", path, err)
 		}
+
 		return data, nil
 	}
 	items, err := release.render(phase, files)
@@ -54,5 +55,6 @@ func run(manifest, phase string, out io.Writer) error {
 	if phase == "worker" {
 		return encoder.Encode(items[0])
 	}
+
 	return encoder.Encode(object{"apiVersion": "v1", "kind": "List", "items": items})
 }

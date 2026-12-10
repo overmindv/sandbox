@@ -24,12 +24,14 @@ func (w *Worker) Start(ctx context.Context) error {
 
 	if err := w.healthServer.Start(ctx); err != nil {
 		w.started.Store(false)
+
 		return err
 	}
 	if w.metricsServer != nil {
 		if err := w.metricsServer.Start(ctx); err != nil {
 			_ = w.healthServer.Shutdown(context.Background())
 			w.started.Store(false)
+
 			return err
 		}
 	}
@@ -40,11 +42,13 @@ func (w *Worker) Start(ctx context.Context) error {
 			}
 			_ = w.healthServer.Shutdown(context.Background())
 			w.started.Store(false)
+
 			return err
 		}
 	}
 	w.healthState.SetReady(true)
 	w.logger.Info(ctx, "worker started", "worker_id", w.cfg.App.WorkerID, "environment", w.cfg.App.Environment)
+
 	return nil
 }
 
@@ -89,6 +93,7 @@ func (w *Worker) runProcessorLoop(ctx, intakeCtx context.Context) {
 			select {
 			case <-intakeCtx.Done():
 				timer.Stop()
+
 				return
 			case <-timer.C:
 			}
@@ -125,5 +130,6 @@ func (w *Worker) Shutdown(ctx context.Context) error {
 	err = errors.Join(err, w.healthServer.Shutdown(ctx))
 	w.started.Store(false)
 	w.logger.Info(ctx, "worker stopped", "worker_id", w.cfg.App.WorkerID)
+
 	return err
 }

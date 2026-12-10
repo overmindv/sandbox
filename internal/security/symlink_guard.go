@@ -10,5 +10,6 @@ func RejectSymlinkCopyOut(copyOutPath string, mode os.FileMode, policy Policy) e
 	if mode&os.ModeSymlink != 0 {
 		return violation(CodeCopyOutSymlink, copyOutPath, "copy-out path resolved to a symlink")
 	}
+
 	return nil
 }

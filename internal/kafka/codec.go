@@ -14,6 +14,7 @@ func DecodeRunRequest(value []byte) (contracts.RunRequest, error) {
 	if err := decodeStrict(value, &req); err != nil {
 		return contracts.RunRequest{}, err
 	}
+
 	return req, nil
 }
 
@@ -30,6 +31,7 @@ func DecodeRunEvent(value []byte) (contracts.RunEvent, error) {
 	if err := decodeStrict(value, &event); err != nil {
 		return contracts.RunEvent{}, err
 	}
+
 	return event, nil
 }
 
@@ -42,11 +44,13 @@ func DecodeRunResult(value []byte) (contracts.RunResult, error) {
 	if err := decodeStrict(value, &result); err != nil {
 		return contracts.RunResult{}, err
 	}
+
 	return result, nil
 }
 
 func EncodeRunDeadLetter(deadLetter contracts.RunDeadLetter) ([]byte, error) {
 	deadLetter = contracts.RedactDeadLetter(deadLetter)
+
 	return json.Marshal(deadLetter)
 }
 
@@ -55,6 +59,7 @@ func DecodeRunDeadLetter(value []byte) (contracts.RunDeadLetter, error) {
 	if err := decodeStrict(value, &deadLetter); err != nil {
 		return contracts.RunDeadLetter{}, err
 	}
+
 	return deadLetter, nil
 }
 
@@ -68,5 +73,6 @@ func decodeStrict(value []byte, target any) error {
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return fmt.Errorf("payload contains trailing data")
 	}
+
 	return nil
 }

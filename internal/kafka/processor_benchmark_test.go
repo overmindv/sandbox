@@ -13,7 +13,11 @@ func BenchmarkProcessOnce(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	msgs := []Message{{Topic: testTopics().Requests, Key: []byte(req.SubmissionID), Value: payload}}
+	msgs := []Message{{
+		Topic: testTopics().Requests,
+		Key:   []byte(req.SubmissionID),
+		Value: payload,
+	}}
 	commits := make([]Message, 0, 1)
 	consumer := &fakeConsumer{}
 	processor, err := NewProcessor(consumer, &fakeProducer{}, testTopics(), "worker", RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {

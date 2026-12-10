@@ -33,9 +33,14 @@ func newProducer(cfg config.KafkaConfig, security connectionSecurity) *KafkaProd
 		},
 	}
 	if security.tls != nil {
-		producer.transport = &kafkago.Transport{ClientID: cfg.ClientID, TLS: security.tls, SASL: security.sasl}
+		producer.transport = &kafkago.Transport{
+			ClientID: cfg.ClientID,
+			TLS:      security.tls,
+			SASL:     security.sasl,
+		}
 		producer.writer.Transport = producer.transport
 	}
+
 	return producer
 }
 
@@ -44,6 +49,7 @@ func (p *KafkaProducer) WriteMessages(ctx context.Context, messages ...Message) 
 	for _, msg := range messages {
 		kafkaMessages = append(kafkaMessages, messageToKafka(msg))
 	}
+
 	return p.writer.WriteMessages(ctx, kafkaMessages...)
 }
 
@@ -51,6 +57,7 @@ func (p *KafkaProducer) Close() error {
 	if p.transport != nil {
 		defer p.transport.CloseIdleConnections()
 	}
+
 	return p.writer.Close()
 }
 

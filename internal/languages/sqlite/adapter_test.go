@@ -15,20 +15,42 @@ import (
 
 func request() contracts.RunRequest {
 	return contracts.RunRequest{
-		Language: contracts.LanguageSpec{ID: "sqlite", Version: "3.46"},
-		Code: contracts.CodeSpec{Files: []contracts.SourceFile{
-			{Path: "solution.sql", ContentB64: base64.StdEncoding.EncodeToString([]byte("SELECT 1"))},
-		}},
-		Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{`{"ordered":false,"tables":[]}`}},
-		Limits:    contracts.Limits{CPUms: 1000, Wallms: 2000, MemoryMB: 128, PIDs: 32, StdoutBytes: 2048, StderrBytes: 512},
+		Language: contracts.LanguageSpec{
+			ID:      "sqlite",
+			Version: "3.46",
+		},
+		Code: contracts.CodeSpec{
+			Files: []contracts.SourceFile{
+				{
+					Path:       "solution.sql",
+					ContentB64: base64.StdEncoding.EncodeToString([]byte("SELECT 1")),
+				},
+			},
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{`{"ordered":false,"tables":[]}`},
+		},
+		Limits: contracts.Limits{
+			CPUms:       1000,
+			Wallms:      2000,
+			MemoryMB:    128,
+			PIDs:        32,
+			StdoutBytes: 2048,
+			StderrBytes: 512,
+		},
 	}
 }
 
 func resolved() languages.ResolvedLanguage {
-	return languages.ResolvedLanguage{Version: config.LanguageVersionConfig{
-		RuntimeImage: "overmindv/sandbox-gojudge:local",
-		FilePolicy:   config.LanguageFilePolicy{DefaultEntrypoint: "solution.sql"},
-	}}
+	return languages.ResolvedLanguage{
+		Version: config.LanguageVersionConfig{
+			RuntimeImage: "overmindv/sandbox-gojudge:local",
+			FilePolicy: config.LanguageFilePolicy{
+				DefaultEntrypoint: "solution.sql",
+			},
+		},
+	}
 }
 
 func TestBuildCommand(t *testing.T) {

@@ -16,7 +16,10 @@ import (
 )
 
 func TestLiveWorkerExecutesJava(t *testing.T) {
-	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_JAVA_INTEGRATION", contracts.LanguageSpec{ID: "java", Version: "21"}, 96, "Main.java", `import java.util.Scanner;
+	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_JAVA_INTEGRATION", contracts.LanguageSpec{
+		ID:      "java",
+		Version: "21",
+	}, 96, "Main.java", `import java.util.Scanner;
 public class Main {
     public static void main(String[] args) {
         System.out.println(new Scanner(System.in).nextInt() * 2);
@@ -25,24 +28,36 @@ public class Main {
 }
 
 func TestLiveWorkerExecutesKotlin(t *testing.T) {
-	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_KOTLIN_INTEGRATION", contracts.LanguageSpec{ID: "kotlin", Version: "2.4"}, 96, "Main.kt", `fun main() {
+	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_KOTLIN_INTEGRATION", contracts.LanguageSpec{
+		ID:      "kotlin",
+		Version: "2.4",
+	}, 96, "Main.kt", `fun main() {
     println(readln().toInt() * 2)
 }`)
 }
 
 func TestLiveWorkerExecutesTypeScript(t *testing.T) {
-	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_TYPESCRIPT_INTEGRATION", contracts.LanguageSpec{ID: "typescript", Version: "7.0"}, 64, "main.ts", `import { readFileSync } from "node:fs";
+	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_TYPESCRIPT_INTEGRATION", contracts.LanguageSpec{
+		ID:      "typescript",
+		Version: "7.0",
+	}, 64, "main.ts", `import { readFileSync } from "node:fs";
 const n: number = Number(readFileSync(0, "utf8"));
 console.log(n * 2);`)
 }
 
 func TestLiveWorkerExecutesCSharp(t *testing.T) {
-	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_CSHARP_INTEGRATION", contracts.LanguageSpec{ID: "csharp", Version: "10.0"}, 96, "Program.cs",
+	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_CSHARP_INTEGRATION", contracts.LanguageSpec{
+		ID:      "csharp",
+		Version: "10.0",
+	}, 96, "Program.cs",
 		"using System; Console.WriteLine(int.Parse(Console.ReadLine()!) * 2);")
 }
 
 func TestLiveWorkerExecutesSwift(t *testing.T) {
-	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_SWIFT_INTEGRATION", contracts.LanguageSpec{ID: "swift", Version: "6.4"}, 64, "main.swift",
+	runLiveCompiledWorker(t, "SANDBOX_GOJUDGE_SWIFT_INTEGRATION", contracts.LanguageSpec{
+		ID:      "swift",
+		Version: "6.4",
+	}, 64, "main.swift",
 		"if let line = readLine(), let n = Int(line) { print(n * 2) }")
 }
 
@@ -95,14 +110,21 @@ func runSwiftKafkaFixture(t *testing.T, cfg config.Config, req contracts.RunRequ
 	cfg.Kafka.GroupID = "swift-live"
 	cfg.Kafka.Consumer.AutoOffsetReset = "earliest"
 	cfg.Kafka.Topics = config.KafkaTopics{
-		Requests: "swift.requests", Retry: "swift.retry", Events: "swift.events",
-		Results: "swift.results", DeadLetter: "swift.deadletter",
+		Requests:   "swift.requests",
+		Retry:      "swift.retry",
+		Events:     "swift.events",
+		Results:    "swift.results",
+		DeadLetter: "swift.deadletter",
 	}
 	topicNames := []string{cfg.Kafka.Topics.Requests, cfg.Kafka.Topics.Retry, cfg.Kafka.Topics.Events,
 		cfg.Kafka.Topics.Results, cfg.Kafka.Topics.DeadLetter}
 	topics := make([]kafkago.TopicConfig, 0, len(topicNames))
 	for _, name := range topicNames {
-		topics = append(topics, kafkago.TopicConfig{Topic: name, NumPartitions: 1, ReplicationFactor: 1})
+		topics = append(topics, kafkago.TopicConfig{
+			Topic:             name,
+			NumPartitions:     1,
+			ReplicationFactor: 1,
+		})
 	}
 	conn, err := kafkago.DialContext(ctx, "tcp", broker)
 	if err != nil {
@@ -135,8 +157,14 @@ func runSwiftKafkaFixture(t *testing.T, cfg config.Config, req contracts.RunRequ
 	if err := worker.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	input := &kafkago.Writer{Addr: kafkago.TCP(broker), RequiredAcks: kafkago.RequireAll}
-	output := kafkago.NewReader(kafkago.ReaderConfig{Brokers: []string{broker}, Topic: cfg.Kafka.Topics.Results})
+	input := &kafkago.Writer{
+		Addr:         kafkago.TCP(broker),
+		RequiredAcks: kafkago.RequireAll,
+	}
+	output := kafkago.NewReader(kafkago.ReaderConfig{
+		Brokers: []string{broker},
+		Topic:   cfg.Kafka.Topics.Results,
+	})
 	defer func() {
 		if err := input.Close(); err != nil {
 			t.Error(err)
@@ -149,7 +177,11 @@ func runSwiftKafkaFixture(t *testing.T, cfg config.Config, req contracts.RunRequ
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := input.WriteMessages(ctx, kafkago.Message{Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: payload}); err != nil {
+	if err := input.WriteMessages(ctx, kafkago.Message{
+		Topic: cfg.Kafka.Topics.Requests,
+		Key:   []byte(req.SubmissionID),
+		Value: payload,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := worker.ProcessOnce(ctx); err != nil {
@@ -163,5 +195,6 @@ func runSwiftKafkaFixture(t *testing.T, cfg config.Config, req contracts.RunRequ
 	if err != nil || result.AttemptID != req.AttemptID {
 		t.Fatal("unexpected Kafka result", result.AttemptID, err)
 	}
+
 	return result
 }

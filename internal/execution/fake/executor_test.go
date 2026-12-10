@@ -16,15 +16,33 @@ func TestFakeExecutorReturnsStatusFromMetadata(t *testing.T) {
 		fakeValue  string
 		wantStatus contracts.ExecutionStatus
 	}{
-		{name: "success", fakeValue: "success", wantStatus: contracts.StatusPassed},
-		{name: "fail", fakeValue: "fail", wantStatus: contracts.StatusFailed},
-		{name: "tle", fakeValue: "tle", wantStatus: contracts.StatusTimeLimitExceeded},
-		{name: "mle", fakeValue: "mle", wantStatus: contracts.StatusMemoryLimitExceeded},
+		{
+			name:       "success",
+			fakeValue:  "success",
+			wantStatus: contracts.StatusPassed,
+		},
+		{
+			name:       "fail",
+			fakeValue:  "fail",
+			wantStatus: contracts.StatusFailed,
+		},
+		{
+			name:       "tle",
+			fakeValue:  "tle",
+			wantStatus: contracts.StatusTimeLimitExceeded,
+		},
+		{
+			name:       "mle",
+			fakeValue:  "mle",
+			wantStatus: contracts.StatusMemoryLimitExceeded,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			executor, err := NewExecutor(config.FakeExecutor{DefaultStatus: "passed"})
+			executor, err := NewExecutor(config.FakeExecutor{
+				DefaultStatus: "passed",
+			})
 			if err != nil {
 				t.Errorf("new executor: %v", err)
 			}
@@ -41,7 +59,9 @@ func TestFakeExecutorReturnsStatusFromMetadata(t *testing.T) {
 }
 
 func TestFakeExecutorReturnsStatusFromFileMarker(t *testing.T) {
-	executor, err := NewExecutor(config.FakeExecutor{DefaultStatus: "passed"})
+	executor, err := NewExecutor(config.FakeExecutor{
+		DefaultStatus: "passed",
+	})
 	if err != nil {
 		t.Errorf("new executor: %v", err)
 	}
@@ -63,7 +83,9 @@ func TestFakeExecutorReturnsStatusFromFileMarker(t *testing.T) {
 }
 
 func TestFakeExecutorRejectsUnknownStatus(t *testing.T) {
-	executor, err := NewExecutor(config.FakeExecutor{DefaultStatus: "passed"})
+	executor, err := NewExecutor(config.FakeExecutor{
+		DefaultStatus: "passed",
+	})
 	if err != nil {
 		t.Errorf("new executor: %v", err)
 	}
@@ -78,6 +100,7 @@ func validExecutionCommand(metadata map[string]any) execution.ExecutionCommand {
 	if metadata == nil {
 		metadata = map[string]any{}
 	}
+
 	return execution.ExecutionCommand{
 		ID:        "attempt-1",
 		AttemptID: "attempt-1",

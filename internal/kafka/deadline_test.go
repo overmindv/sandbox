@@ -15,8 +15,16 @@ func TestExpiredAttemptNeverExecutes(t *testing.T) {
 	payload, _ := EncodeRunRequest(req)
 	producer := &fakeProducer{}
 	called := false
-	p := testProcessor(t, &fakeConsumer{}, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error { called = true; return nil }))
-	if err := p.ProcessMessage(context.Background(), Message{Topic: testTopics().Requests, Key: []byte(req.SubmissionID), Value: payload}); err != nil {
+	p := testProcessor(t, &fakeConsumer{}, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
+		called = true
+
+		return nil
+	}))
+	if err := p.ProcessMessage(context.Background(), Message{
+		Topic: testTopics().Requests,
+		Key:   []byte(req.SubmissionID),
+		Value: payload,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if called {
@@ -45,8 +53,16 @@ func TestRetryCannotExtendAttemptDeadline(t *testing.T) {
 	p := testProcessor(t, &fakeConsumer{}, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 		return NewRetryableProcessingError(ErrorClassInfra, "offline", errors.New("offline"), false)
 	}))
-	p.RetryPolicy = RetryPolicy{Enabled: true, MaxAttempts: 5, InitialBackoff: 2 * time.Second}
-	if err := p.ProcessMessage(context.Background(), Message{Topic: testTopics().Requests, Key: []byte(req.SubmissionID), Value: payload}); err != nil {
+	p.RetryPolicy = RetryPolicy{
+		Enabled:        true,
+		MaxAttempts:    5,
+		InitialBackoff: 2 * time.Second,
+	}
+	if err := p.ProcessMessage(context.Background(), Message{
+		Topic: testTopics().Requests,
+		Key:   []byte(req.SubmissionID),
+		Value: payload,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	found := false
@@ -64,7 +80,12 @@ func TestRetryCannotExtendAttemptDeadline(t *testing.T) {
 }
 
 func TestRetryBudgetIsCappedAndOverflowSafe(t *testing.T) {
-	p := (RetryPolicy{MaxAttempts: 100, InitialBackoff: time.Hour, MaxBackoff: 2 * time.Hour, BackoffMultiplier: 100}).Normalize()
+	p := (RetryPolicy{
+		MaxAttempts:       100,
+		InitialBackoff:    time.Hour,
+		MaxBackoff:        2 * time.Hour,
+		BackoffMultiplier: 100,
+	}).Normalize()
 	if p.MaxAttempts != 5 || p.NextBackoff(10000) != 30*time.Second {
 		t.Fatalf("unbounded policy: %+v", p)
 	}

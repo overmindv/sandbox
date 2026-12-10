@@ -57,6 +57,7 @@ func TestProfileDisabledByDefault(t *testing.T) {
 				profile.Versions[0].Version != "10.0" || len(profile.Versions[0].TestModes) != 0 {
 				t.Error("unexpected C# profile", profile)
 			}
+
 			return
 		}
 	}
@@ -65,10 +66,26 @@ func TestProfileDisabledByDefault(t *testing.T) {
 
 func request() (contracts.RunRequest, languages.ResolvedLanguage) {
 	return contracts.RunRequest{
-			Code:      contracts.CodeSpec{Files: []contracts.SourceFile{{Path: "src/Program.cs"}, {Path: "src/Helper.cs"}}},
-			Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"1", "2"}},
-			Limits:    contracts.Limits{MemoryMB: 128, PIDs: 16},
-		}, languages.ResolvedLanguage{
-			Version: config.LanguageVersionConfig{FilePolicy: config.LanguageFilePolicy{DefaultEntrypoint: "src/Program.cs"}},
-		}
+		Code: contracts.CodeSpec{
+			Files: []contracts.SourceFile{{
+				Path: "src/Program.cs",
+			}, {
+				Path: "src/Helper.cs",
+			}},
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{"1", "2"},
+		},
+		Limits: contracts.Limits{
+			MemoryMB: 128,
+			PIDs:     16,
+		},
+	}, languages.ResolvedLanguage{
+		Version: config.LanguageVersionConfig{
+			FilePolicy: config.LanguageFilePolicy{
+				DefaultEntrypoint: "src/Program.cs",
+			},
+		},
+	}
 }

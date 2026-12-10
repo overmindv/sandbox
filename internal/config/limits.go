@@ -61,6 +61,7 @@ func LoadLimits(path string) (LimitsRegistryConfig, error) {
 	if err := cfg.Validate(); err != nil {
 		return LimitsRegistryConfig{}, err
 	}
+
 	return cfg, nil
 }
 
@@ -86,6 +87,7 @@ func (cfg LimitsRegistryConfig) Validate() error {
 	if cfg.HardMax.WallMS < cfg.HardMax.CPUms {
 		return fmt.Errorf("limits hard_max.wall_ms must be greater than or equal to cpu_ms")
 	}
+
 	return nil
 }
 
@@ -113,5 +115,6 @@ func resolveConfigPath(path string) (string, error) {
 		}
 		current = parent
 	}
+
 	return "", fmt.Errorf("config file %q not found", path)
 }

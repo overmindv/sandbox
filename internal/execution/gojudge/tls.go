@@ -25,6 +25,7 @@ func loadTLS(cfg config.GoJudgeTLS) (*tls.Config, error) {
 	if err != nil {
 		return nil, errors.New("cannot load go-judge TLS client certificate and key")
 	}
+
 	return &tls.Config{
 		MinVersion:   tls.VersionTLS12,
 		RootCAs:      roots,

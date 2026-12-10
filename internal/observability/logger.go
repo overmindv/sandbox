@@ -26,7 +26,9 @@ func NewLogger(level string, format string, output io.Writer) *Logger {
 		output = os.Stdout
 	}
 
-	opts := &slog.HandlerOptions{Level: parseLevel(level)}
+	opts := &slog.HandlerOptions{
+		Level: parseLevel(level),
+	}
 	var handler slog.Handler
 	if format == "console" {
 		handler = slog.NewTextHandler(output, opts)
@@ -34,7 +36,9 @@ func NewLogger(level string, format string, output io.Writer) *Logger {
 		handler = slog.NewJSONHandler(output, opts)
 	}
 
-	return &Logger{inner: slog.New(handler)}
+	return &Logger{
+		inner: slog.New(handler),
+	}
 }
 
 func (l *Logger) Debug(ctx context.Context, msg string, args ...any) {
@@ -74,6 +78,7 @@ func WithTraceID(ctx context.Context, traceID string) context.Context {
 	if traceID == "" {
 		traceID = NewTraceID()
 	}
+
 	return context.WithValue(ctx, traceIDKey{}, traceID)
 }
 
@@ -82,6 +87,7 @@ func TraceIDFromContext(ctx context.Context) string {
 		return ""
 	}
 	value, _ := ctx.Value(traceIDKey{}).(string)
+
 	return value
 }
 
@@ -90,6 +96,7 @@ func NewTraceID() string {
 	if _, err := rand.Read(bytes[:]); err != nil {
 		return "trace-unavailable"
 	}
+
 	return hex.EncodeToString(bytes[:])
 }
 
@@ -114,5 +121,6 @@ func safeTraceID(value string) string {
 		return value
 	}
 	sum := sha256.Sum256([]byte(value))
+
 	return hex.EncodeToString(sum[:16])
 }

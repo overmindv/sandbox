@@ -20,16 +20,22 @@ func ExecutionResultFromResponse(command execution.ExecutionCommand, response Re
 		return goJudgeErrorResult(command, response, contracts.StatusInternalError, "gojudge_internal_error", true)
 	case StatusSignalled, StatusDangerousSyscall:
 		raw := RawExecutionResult(command, response)
+
 		return genericExecutionResult(response, raw)
 	}
 
 	raw := RawExecutionResult(command, response)
 	if command.Adapter == python.AdapterName && command.TestMode == contracts.TestModePytest {
-		return python.ParsePytestResult(python.PytestResultInput{Raw: raw})
+		return python.ParsePytestResult(python.PytestResultInput{
+			Raw: raw,
+		})
 	}
 	if command.Adapter == golang.AdapterName && command.TestMode == contracts.TestModeGoTest {
-		return golang.ParseGoTestResult(golang.GoTestResultInput{Raw: raw})
+		return golang.ParseGoTestResult(golang.GoTestResultInput{
+			Raw: raw,
+		})
 	}
+
 	return genericExecutionResult(response, raw)
 }
 
@@ -88,6 +94,7 @@ func genericExecutionResult(response Result, raw execution.RawExecutionResult) e
 	default:
 		result = withGoJudgeError(result, contracts.StatusInternalError, "gojudge_unknown_status", "go-judge returned unknown status "+response.Status, true)
 	}
+
 	return result
 }
 
@@ -101,6 +108,7 @@ func goJudgeErrorResult(command execution.ExecutionCommand, response Result, sta
 	if message == "" {
 		message = "go-judge reported " + response.Status
 	}
+
 	return execution.ExecutionResult{
 		Status:          status,
 		Stdout:          raw.Stdout,
@@ -125,6 +133,7 @@ func withGoJudgeError(result execution.ExecutionResult, status contracts.Executi
 		Message:   message,
 		Retryable: retryable,
 	}
+
 	return result
 }
 
@@ -137,6 +146,7 @@ func lookupFile(files map[string]string, name string) (string, bool) {
 	}
 	optionalName := optionalCopyOut(name)
 	value, ok := files[optionalName]
+
 	return value, ok
 }
 
@@ -155,6 +165,7 @@ func fileErrorMessage(errors []FileError) string {
 		}
 		parts = append(parts, message)
 	}
+
 	return strings.Join(parts, "; ")
 }
 
@@ -162,6 +173,7 @@ func nanosToMillis(value int64) int {
 	if value <= 0 {
 		return 0
 	}
+
 	return int((time.Duration(value) + time.Millisecond - 1) / time.Millisecond)
 }
 
@@ -172,6 +184,7 @@ func ValidateResponse(results []Result) error {
 	if len(results) > 1 {
 		return fmt.Errorf("go-judge returned %d command results for a single command", len(results))
 	}
+
 	return validateResults(results)
 }
 
@@ -180,6 +193,7 @@ func ValidateExecutionBatch(results []Result, expected int) error {
 	if expected <= 0 || len(results) != expected {
 		return fmt.Errorf("go-judge returned %d results, expected %d", len(results), expected)
 	}
+
 	return validateResults(results)
 }
 
@@ -216,12 +230,21 @@ func ExecutionResultFromResponseBatch(command execution.ExecutionCommand, result
 		Cases:           cases,
 	}
 	if status != contracts.StatusOK {
-		result.Error = &contracts.RunError{Code: caseErrorCode(status), Message: string(status), Retryable: false}
+		result.Error = &contracts.RunError{
+			Code:      caseErrorCode(status),
+			Message:   string(status),
+			Retryable: false,
+		}
 	}
 	if fixtureFailed {
 		result.Status = contracts.StatusInternalError
-		result.Error = &contracts.RunError{Code: "checker_error", Message: "invalid SQLite test fixture", Retryable: false}
+		result.Error = &contracts.RunError{
+			Code:      "checker_error",
+			Message:   "invalid SQLite test fixture",
+			Retryable: false,
+		}
 	}
+
 	return result
 }
 
@@ -242,6 +265,7 @@ func caseExecutionResult(response Result, index int) execution.ExecutionCaseResu
 		signal := response.Error
 		run.Signal = &signal
 	}
+
 	return run
 }
 
@@ -312,5 +336,6 @@ func validateResults(results []Result) error {
 			return fmt.Errorf("negative runtime usage")
 		}
 	}
+
 	return nil
 }

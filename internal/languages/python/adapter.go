@@ -60,6 +60,7 @@ func (a *Adapter) BuildCommand(ctx context.Context, req contracts.RunRequest, re
 	command.CopyOut = []string{ReportPath}
 	command.Files = buildWorkspaceFiles(command.Files)
 	command.RuntimeLimits = MapLimits(req.Limits)
+
 	return command, nil
 }
 
@@ -85,6 +86,7 @@ func buildExecutionCommand(req contracts.RunRequest, resolved languages.Resolved
 	command.Argv = []string{"python3", command.Entrypoint}
 	command.Files = append([]execution.ExecutionFile(nil), command.Files...)
 	command.RuntimeLimits = MapLimits(req.Limits)
+
 	return command, nil
 }
 
@@ -105,6 +107,7 @@ func validatePythonFiles(req contracts.RunRequest, resolved languages.ResolvedLa
 	if err := rejectReservedPaths(req.Tests.Files); err != nil {
 		return err
 	}
+
 	return nil
 }
 
@@ -113,5 +116,6 @@ func cloneStringMap(source map[string]string) map[string]string {
 	for key, value := range source {
 		target[key] = value
 	}
+
 	return target
 }

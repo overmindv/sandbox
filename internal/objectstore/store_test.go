@@ -33,9 +33,13 @@ func TestNormalizeKeyRejectsUnsafePaths(t *testing.T) {
 
 func TestFilesystemStorePutAndGet(t *testing.T) {
 	root := t.TempDir()
-	store, err := NewFilesystemStore(FilesystemConfig{RootDir: root, Bucket: "local"})
+	store, err := NewFilesystemStore(FilesystemConfig{
+		RootDir: root,
+		Bucket:  "local",
+	})
 	if err != nil {
 		t.Errorf("create filesystem store: %v", err)
+
 		return
 	}
 
@@ -46,6 +50,7 @@ func TestFilesystemStorePutAndGet(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("put object: %v", err)
+
 		return
 	}
 	if stored.Provider != "filesystem" {
@@ -61,6 +66,7 @@ func TestFilesystemStorePutAndGet(t *testing.T) {
 	content, err := store.Get(context.Background(), stored.Bucket, stored.Key)
 	if err != nil {
 		t.Errorf("get object: %v", err)
+
 		return
 	}
 	if string(content) != "hello from artifact\n" {
@@ -85,6 +91,7 @@ func TestS3StorePutUsesSignedPathStyleRequest(t *testing.T) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			t.Errorf("read request body: %v", err)
+
 			return
 		}
 		seenBody = body
@@ -103,6 +110,7 @@ func TestS3StorePutUsesSignedPathStyleRequest(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("create s3 store: %v", err)
+
 		return
 	}
 	store.now = func() time.Time {
@@ -117,6 +125,7 @@ func TestS3StorePutUsesSignedPathStyleRequest(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("put s3 object: %v", err)
+
 		return
 	}
 
@@ -141,11 +150,21 @@ func TestS3RejectsForeignBucketAndTraversalBeforeRequest(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; _, _ = w.Write([]byte("data")) }))
 	defer server.Close()
-	store, err := NewS3Store(S3Config{Bucket: "private", Endpoint: server.URL, Region: "local", AccessKeyID: "reader", SecretAccessKey: "test", ForcePathStyle: true})
+	store, err := NewS3Store(S3Config{
+		Bucket:          "private",
+		Endpoint:        server.URL,
+		Region:          "local",
+		AccessKeyID:     "reader",
+		SecretAccessKey: "test",
+		ForcePathStyle:  true,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, v := range []struct{ bucket, key string }{{"foreign", "suite.json"}, {"private", "suites/../outside.json"}} {
+	for _, v := range []struct {
+		bucket string
+		key    string
+	}{{"foreign", "suite.json"}, {"private", "suites/../outside.json"}} {
 		if _, err = store.Get(context.Background(), v.bucket, v.key); err == nil {
 			t.Fatal("foreign path accepted")
 		}
@@ -163,6 +182,7 @@ func TestPrivateS3ReaderBounds(t *testing.T) {
 				calls++
 				if mode == "redirect" {
 					http.Redirect(w, r, "/private/suites/other", http.StatusFound)
+
 					return
 				}
 				if mode == "compressed" {
@@ -175,7 +195,17 @@ func TestPrivateS3ReaderBounds(t *testing.T) {
 				_, _ = w.Write([]byte("12345"))
 			}))
 			defer server.Close()
-			store, err := NewS3Store(S3Config{Bucket: "private", Endpoint: server.URL, Region: "local", AccessKeyID: "reader", SecretAccessKey: "test", ForcePathStyle: true, ReadOnly: true, KeyPrefix: "suites", MaxBytes: 4})
+			store, err := NewS3Store(S3Config{
+				Bucket:          "private",
+				Endpoint:        server.URL,
+				Region:          "local",
+				AccessKeyID:     "reader",
+				SecretAccessKey: "test",
+				ForcePathStyle:  true,
+				ReadOnly:        true,
+				KeyPrefix:       "suites",
+				MaxBytes:        4,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -185,7 +215,9 @@ func TestPrivateS3ReaderBounds(t *testing.T) {
 				key = "suites-other/a"
 			}
 			if mode == "write" {
-				_, err = store.Put(context.Background(), Object{Key: key})
+				_, err = store.Put(context.Background(), Object{
+					Key: key,
+				})
 			} else {
 				if mode == "valid" {
 					store.maxBytes = 5
@@ -196,6 +228,7 @@ func TestPrivateS3ReaderBounds(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+
 				return
 			}
 			if err == nil {

@@ -140,5 +140,6 @@ func decodeContent(contentB64 string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return decoded, nil
 }

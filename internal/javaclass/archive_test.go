@@ -15,8 +15,12 @@ import (
 func TestArchiveRoundTrip(t *testing.T) {
 	t.Parallel()
 	files := fstest.MapFS{
-		"pkg/Main.class":   {Data: append(bytes.Clone(java21), 11)},
-		"pkg/Main$1.class": {Data: append(bytes.Clone(java21), 22)},
+		"pkg/Main.class": {
+			Data: append(bytes.Clone(java21), 11),
+		},
+		"pkg/Main$1.class": {
+			Data: append(bytes.Clone(java21), 22),
+		},
 	}
 	var archive bytes.Buffer
 	if err := WriteArchive(&archive, files); err != nil {
@@ -40,8 +44,12 @@ func TestArchiveRoundTrip(t *testing.T) {
 func TestKotlinArchiveOmitsOnlyModuleIndex(t *testing.T) {
 	t.Parallel()
 	files := fstest.MapFS{
-		"pkg/MainKt.class":               {Data: java21},
-		"META-INF/sandbox.kotlin_module": {Data: []byte("module index")},
+		"pkg/MainKt.class": {
+			Data: java21,
+		},
+		"META-INF/sandbox.kotlin_module": {
+			Data: []byte("module index"),
+		},
 	}
 	var archive bytes.Buffer
 	if err := WriteKotlinArchive(&archive, files); err != nil {
@@ -68,8 +76,11 @@ func TestArchiveRejectsUnexpectedEntries(t *testing.T) {
 			for _, file := range []string{"Main.class", name} {
 				size := uint64(len(java21))
 				entry, err := w.CreateRaw(&zip.FileHeader{
-					Name: file, Method: zip.Store, CRC32: crc32.ChecksumIEEE(java21),
-					CompressedSize64: size, UncompressedSize64: size,
+					Name:               file,
+					Method:             zip.Store,
+					CRC32:              crc32.ChecksumIEEE(java21),
+					CompressedSize64:   size,
+					UncompressedSize64: size,
 				})
 				if err != nil {
 					t.Fatal(err)
@@ -92,17 +103,23 @@ func TestArchiveSizeCountAndSymlinkLimits(t *testing.T) {
 	t.Parallel()
 	bigClass := make([]byte, MaxBytes)
 	copy(bigClass, java21)
-	if err := WriteArchive(io.Discard, fstest.MapFS{"Main.class": {Data: bigClass}}); !errors.Is(err, ErrLimit) {
+	if err := WriteArchive(io.Discard, fstest.MapFS{"Main.class": {
+		Data: bigClass,
+	}}); !errors.Is(err, ErrLimit) {
 		t.Error("archive headers were not included in the byte limit", err)
 	}
 	files := make(fstest.MapFS, MaxClasses+1)
 	for i := range MaxClasses + 1 {
-		files[fmt.Sprintf("Class%d.class", i)] = &fstest.MapFile{Data: java21}
+		files[fmt.Sprintf("Class%d.class", i)] = &fstest.MapFile{
+			Data: java21,
+		}
 	}
 	if err := WriteArchive(io.Discard, files); !errors.Is(err, ErrLimit) {
 		t.Error("class count limit was ignored", err)
 	}
-	if err := WriteArchive(io.Discard, fstest.MapFS{"Main.class": {Mode: fs.ModeSymlink}}); !errors.Is(err, ErrInvalid) {
+	if err := WriteArchive(io.Discard, fstest.MapFS{"Main.class": {
+		Mode: fs.ModeSymlink,
+	}}); !errors.Is(err, ErrInvalid) {
 		t.Error("symlink was accepted", err)
 	}
 	if err := ValidateArchive(make([]byte, MaxBytes+1), "Main"); !errors.Is(err, ErrInvalid) {

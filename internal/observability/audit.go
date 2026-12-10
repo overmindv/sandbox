@@ -11,7 +11,11 @@ func NewAuditLogger(enabled bool, logger *Logger) *AuditLogger {
 	if logger == nil {
 		logger = NewLogger("info", "json", nil)
 	}
-	return &AuditLogger{enabled: enabled, logger: logger}
+
+	return &AuditLogger{
+		enabled: enabled,
+		logger:  logger,
+	}
 }
 
 func (a *AuditLogger) SecurityReject(ctx context.Context, reason string, err error, attrs ...any) {

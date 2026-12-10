@@ -46,6 +46,7 @@ func NewRegistry(manifest config.LanguageRegistryConfig, adapters ...LanguageAda
 			}
 		}
 	}
+
 	return registry, nil
 }
 
@@ -56,23 +57,43 @@ func (r *Registry) Resolve(spec contracts.LanguageSpec, mode contracts.TestMode)
 
 	language, ok := r.findLanguage(spec.ID)
 	if !ok || !language.Enabled {
-		return ResolvedLanguage{}, nil, UnsupportedLanguageError{LanguageID: spec.ID, Version: spec.Version, Reason: "language is not enabled"}
+		return ResolvedLanguage{}, nil, UnsupportedLanguageError{
+			LanguageID: spec.ID,
+			Version:    spec.Version,
+			Reason:     "language is not enabled",
+		}
 	}
 
 	version, ok := findVersion(language, spec.Version)
 	if !ok {
-		return ResolvedLanguage{}, nil, UnsupportedLanguageError{LanguageID: spec.ID, Version: spec.Version, Reason: "version is not enabled"}
+		return ResolvedLanguage{}, nil, UnsupportedLanguageError{
+			LanguageID: spec.ID,
+			Version:    spec.Version,
+			Reason:     "version is not enabled",
+		}
 	}
 
-	resolved := ResolvedLanguage{Language: language, Version: version}
+	resolved := ResolvedLanguage{
+		Language: language,
+		Version:  version,
+	}
 	if !resolved.SupportsTestMode(mode) {
-		return ResolvedLanguage{}, nil, UnsupportedLanguageError{LanguageID: spec.ID, Version: version.Version, Reason: fmt.Sprintf("test mode %q is not supported", mode)}
+		return ResolvedLanguage{}, nil, UnsupportedLanguageError{
+			LanguageID: spec.ID,
+			Version:    version.Version,
+			Reason:     fmt.Sprintf("test mode %q is not supported", mode),
+		}
 	}
 
 	adapter, ok := r.adapters[language.Adapter]
 	if !ok {
-		return ResolvedLanguage{}, nil, UnsupportedLanguageError{LanguageID: spec.ID, Version: version.Version, Reason: fmt.Sprintf("adapter %q is missing", language.Adapter)}
+		return ResolvedLanguage{}, nil, UnsupportedLanguageError{
+			LanguageID: spec.ID,
+			Version:    version.Version,
+			Reason:     fmt.Sprintf("adapter %q is missing", language.Adapter),
+		}
 	}
+
 	return resolved, adapter, nil
 }
 
@@ -84,18 +105,33 @@ func (r *Registry) ResolveForExecution(spec contracts.LanguageSpec) (ResolvedLan
 
 	language, ok := r.findLanguage(spec.ID)
 	if !ok || !language.Enabled {
-		return ResolvedLanguage{}, nil, UnsupportedLanguageError{LanguageID: spec.ID, Version: spec.Version, Reason: "language is not enabled"}
+		return ResolvedLanguage{}, nil, UnsupportedLanguageError{
+			LanguageID: spec.ID,
+			Version:    spec.Version,
+			Reason:     "language is not enabled",
+		}
 	}
 	version, ok := findVersion(language, spec.Version)
 	if !ok {
-		return ResolvedLanguage{}, nil, UnsupportedLanguageError{LanguageID: spec.ID, Version: spec.Version, Reason: "version is not enabled"}
+		return ResolvedLanguage{}, nil, UnsupportedLanguageError{
+			LanguageID: spec.ID,
+			Version:    spec.Version,
+			Reason:     "version is not enabled",
+		}
 	}
 	adapter, ok := r.adapters[language.Adapter]
 	if !ok {
-		return ResolvedLanguage{}, nil, UnsupportedLanguageError{LanguageID: spec.ID, Version: version.Version, Reason: fmt.Sprintf("adapter %q is missing", language.Adapter)}
+		return ResolvedLanguage{}, nil, UnsupportedLanguageError{
+			LanguageID: spec.ID,
+			Version:    version.Version,
+			Reason:     fmt.Sprintf("adapter %q is missing", language.Adapter),
+		}
 	}
 
-	return ResolvedLanguage{Language: language, Version: version}, adapter, nil
+	return ResolvedLanguage{
+		Language: language,
+		Version:  version,
+	}, adapter, nil
 }
 
 func (r *Registry) BuildCommand(ctx context.Context, req contracts.RunRequest) (execution.ExecutionCommand, error) {
@@ -104,12 +140,14 @@ func (r *Registry) BuildCommand(ctx context.Context, req contracts.RunRequest) (
 		if err != nil {
 			return execution.ExecutionCommand{}, err
 		}
+
 		return adapter.BuildCommand(ctx, req, resolved)
 	}
 	resolved, adapter, err := r.Resolve(req.Language, req.Tests.Mode)
 	if err != nil {
 		return execution.ExecutionCommand{}, err
 	}
+
 	return adapter.BuildCommand(ctx, req, resolved)
 }
 
@@ -123,6 +161,7 @@ func (r *Registry) EnabledLanguageIDs() []string {
 			ids = append(ids, language.ID)
 		}
 	}
+
 	return ids
 }
 
@@ -132,6 +171,7 @@ func (r *Registry) findLanguage(id string) (config.LanguageConfig, bool) {
 			return language, true
 		}
 	}
+
 	return config.LanguageConfig{}, false
 }
 
@@ -142,6 +182,7 @@ func findVersion(language config.LanguageConfig, requested string) (config.Langu
 				return version, true
 			}
 		}
+
 		return config.LanguageVersionConfig{}, false
 	}
 
@@ -150,6 +191,7 @@ func findVersion(language config.LanguageConfig, requested string) (config.Langu
 			return version, true
 		}
 	}
+
 	return config.LanguageVersionConfig{}, false
 }
 
@@ -169,5 +211,6 @@ func ValidateAllowedExtensionsForAdapter(files []contracts.SourceFile, allowed [
 			return fmt.Errorf("file %q extension %q is not allowed", file.Path, ext)
 		}
 	}
+
 	return nil
 }

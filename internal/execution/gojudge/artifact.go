@@ -27,6 +27,7 @@ func (c *Client) fileSession() (*Client, func()) {
 		if !opened.CompareAndSwap(false, true) {
 			return nil, errors.New("go-judge file session was lost")
 		}
+
 		return dial(ctx, network, address)
 	}
 	client := &http.Client{
@@ -36,7 +37,12 @@ func (c *Client) fileSession() (*Client, func()) {
 			return http.ErrUseLastResponse
 		},
 	}
-	return &Client{baseURL: c.baseURL, httpClient: client, transport: tr}, tr.CloseIdleConnections
+
+	return &Client{
+		baseURL:    c.baseURL,
+		httpClient: client,
+		transport:  tr,
+	}, tr.CloseIdleConnections
 }
 
 func (c *Client) getArtifact(ctx context.Context, id string) ([]byte, error) {
@@ -47,6 +53,7 @@ func (c *Client) getArtifact(ctx context.Context, id string) ([]byte, error) {
 	if !isELF(data) {
 		return nil, ErrProtocol
 	}
+
 	return data, nil
 }
 
@@ -79,6 +86,7 @@ func (c *Client) readArtifact(ctx context.Context, id string, maxBytes int64) ([
 	if int64(len(data)) > maxBytes {
 		return nil, ErrProtocol
 	}
+
 	return data, nil
 }
 
@@ -86,6 +94,7 @@ func (c *Client) putArtifact(ctx context.Context, data []byte) (string, error) {
 	if len(data) > maxArtifactBytes || !isELF(data) {
 		return "", ErrProtocol
 	}
+
 	return c.putNamedArtifact(ctx, goArtifactName, data)
 }
 
@@ -121,6 +130,7 @@ func (c *Client) putNamedArtifact(ctx context.Context, name string, data []byte)
 	if len(receipt) > 128 || json.Unmarshal(receipt, &id) != nil || !validFileID(id) {
 		return "", ErrProtocol
 	}
+
 	return id, nil
 }
 
@@ -150,12 +160,15 @@ func (c *Client) artifactRequest(req *http.Request) (*http.Response, error) {
 		if req.Context().Err() != nil {
 			return nil, req.Context().Err()
 		}
+
 		return nil, fmt.Errorf("%w: go-judge artifact request", ErrInfrastructure)
 	}
 	if resp.StatusCode != http.StatusOK {
 		_ = resp.Body.Close()
+
 		return nil, fmt.Errorf("%w: go-judge artifact status %d", ErrInfrastructure, resp.StatusCode)
 	}
+
 	return resp, nil
 }
 
@@ -168,5 +181,6 @@ func validFileID(value string) bool {
 			return false
 		}
 	}
+
 	return true
 }

@@ -42,6 +42,7 @@ func (e *Executor) BuildAllowance(command execution.ExecutionCommand) time.Durat
 		(execution.IsExecutionMode(command) || command.TestMode == contracts.TestModeGoTest) {
 		return goCompileBudget + goRunHTTPReserve + goCleanupReserve
 	}
+
 	return 0
 }
 
@@ -87,7 +88,9 @@ func (e *Executor) runCompiledArtifact(ctx, uploadCtx context.Context, command e
 
 	entry := make(map[string]MemoryFile, len(input)+1)
 	maps.Copy(entry, input)
-	entry[name] = MemoryFile{FileID: id}
+	entry[name] = MemoryFile{
+		FileID: id,
+	}
 	for i := range run.Cmd {
 		run.Cmd[i].Args = argv
 		run.Cmd[i].CopyIn = entry
@@ -100,6 +103,7 @@ func (e *Executor) runCompiledArtifact(ctx, uploadCtx context.Context, command e
 	if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound {
 		return execution.ExecutionResult{}, fmt.Errorf("%w: compiled artifact unavailable in runner", ErrInfrastructure)
 	}
+
 	return result, phaseError(ctx, err, "compiled runner request")
 }
 
@@ -107,6 +111,7 @@ func phaseError(parent context.Context, err error, phase string) error {
 	if err != nil && parent.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
 		return fmt.Errorf("%w: %s timed out", ErrInfrastructure, phase)
 	}
+
 	return err
 }
 
@@ -115,6 +120,7 @@ func (e *Executor) buildGo(ctx context.Context, id string, input map[string]Memo
 		"/usr/local/go/bin/go", "build", "-buildmode=exe", "-mod=readonly", "-trimpath", "-p=2",
 		"-ldflags=-s -w", "-o", goArtifactName, ".",
 	)
+
 	return e.buildGoArtifact(ctx, id, build, input, goArtifactName, maxArtifactBytes)
 }
 
@@ -133,8 +139,12 @@ func goBuildCommand(argv ...string) execution.ExecutionCommand {
 			"PATH":        "/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin",
 		},
 		RuntimeLimits: execution.RuntimeLimits{
-			CPUms: 40000, WallMS: int(goCompileWall / time.Millisecond), MemoryBytes: 768 << 20,
-			PIDs: 64, StdoutBytes: 32768, StderrBytes: 32768,
+			CPUms:       40000,
+			WallMS:      int(goCompileWall / time.Millisecond),
+			MemoryBytes: 768 << 20,
+			PIDs:        64,
+			StdoutBytes: 32768,
+			StderrBytes: 32768,
 		},
 	}
 }
@@ -148,7 +158,10 @@ func (e *Executor) buildGoArtifact(ctx context.Context, id string, build executi
 	cmd.CopyOutCached = []string{cached}
 	compiler, closeCompiler := e.compiler.fileSession()
 	defer closeCompiler()
-	res, err := compiler.Run(ctx, Request{RequestID: id, Cmd: []Command{cmd}})
+	res, err := compiler.Run(ctx, Request{
+		RequestID: id,
+		Cmd:       []Command{cmd},
+	})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -167,12 +180,15 @@ func (e *Executor) buildGoArtifact(ctx context.Context, id string, build executi
 		if res[0].Status == StatusNonzeroExitStatus {
 			verdict = withGoJudgeError(verdict, contracts.StatusCompileError, "go_compile_error", "Go compilation failed", false)
 		}
+
 		return nil, &verdict, nil
 	}
 	if name == goArtifactName {
 		data, err := compiler.getArtifact(ctx, artifactID)
+
 		return data, nil, err
 	}
 	data, err := compiler.readArtifact(ctx, artifactID, maxBytes)
+
 	return data, nil, err
 }

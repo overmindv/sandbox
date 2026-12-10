@@ -12,13 +12,16 @@ type Guard struct {
 }
 
 func NewGuard(policy Policy) *Guard {
-	return &Guard{policy: policy.withDefaults()}
+	return &Guard{
+		policy: policy.withDefaults(),
+	}
 }
 
 func (g *Guard) Policy() Policy {
 	if g == nil {
 		return DefaultPolicy()
 	}
+
 	return g.policy
 }
 
@@ -27,6 +30,7 @@ func (g *Guard) ValidatePayload(payload []byte) error {
 	if len(payload) > policy.MaxPayloadBytes {
 		return violation(CodePayloadTooLarge, "payload", fmt.Sprintf("payload is %d bytes, max is %d", len(payload), policy.MaxPayloadBytes))
 	}
+
 	return nil
 }
 
@@ -59,6 +63,7 @@ func (g *Guard) ValidateRunRequest(req contracts.RunRequest) error {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -93,5 +98,6 @@ func (g *Guard) validateFiles(field string, files []contracts.SourceFile, maxFil
 		}
 		total += len(content)
 	}
+
 	return total, nil
 }

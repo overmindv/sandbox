@@ -5,5 +5,6 @@ func TotalFileBytes(files []ExecutionFile) int {
 	for _, file := range files {
 		total += len(file.Content)
 	}
+
 	return total
 }

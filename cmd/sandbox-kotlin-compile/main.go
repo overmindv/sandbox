@@ -51,11 +51,13 @@ func compile(args []string, stderr io.Writer) int {
 		if errors.As(err, &exit) && exit.ExitCode() == 1 {
 			return javaclass.CompileErrorExit
 		}
+
 		return 2
 	}
 	classFile := filepath.FromSlash(strings.ReplaceAll(main, ".", "/") + ".class")
 	if _, err := os.Stat(filepath.Join(classes, classFile)); errors.Is(err, os.ErrNotExist) {
 		_, _ = fmt.Fprintln(stderr, "Kotlin entrypoint class was not generated")
+
 		return javaclass.CompileErrorExit
 	} else if err != nil {
 		return 2
@@ -67,6 +69,7 @@ func compile(args []string, stderr io.Writer) int {
 			return javaclass.ArtifactLimitExit
 		case errors.Is(err, javaclass.ErrInvalid):
 			_, _ = fmt.Fprintln(stderr, "Kotlin class names must use ASCII identifiers")
+
 			return javaclass.CompileErrorExit
 		default:
 			return 2
@@ -76,5 +79,6 @@ func compile(args []string, stderr io.Writer) int {
 		os.WriteFile(javaclass.KotlinArchiveName, archive.Bytes(), 0o600) != nil {
 		return 2
 	}
+
 	return 0
 }

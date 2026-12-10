@@ -66,6 +66,7 @@ func NewRunStore(ctx context.Context, cfg config.StorageConfig) (RunStore, error
 	case "postgres":
 		pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
+
 		return NewPostgresRunStore(pingCtx, cfg.Postgres)
 	default:
 		return nil, fmt.Errorf("unsupported storage type %q", cfg.Type)

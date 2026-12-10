@@ -29,7 +29,9 @@ func TestCSharpRejectsMissingCompilerOrInvalidAssembly(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL: runner.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +52,10 @@ func TestCSharpRejectsMissingCompilerOrInvalidAssembly(t *testing.T) {
 		}
 	}))
 	defer compiler.Close()
-	executor, err = NewExecutor(config.GoJudgeClient{BaseURL: runner.URL, CompilerURL: compiler.URL})
+	executor, err = NewExecutor(config.GoJudgeClient{
+		BaseURL:     runner.URL,
+		CompilerURL: compiler.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,6 +69,7 @@ func checkCSharpCompilerRequest(t *testing.T, r *http.Request, command execution
 	var req Request
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Cmd) != 1 {
 		t.Error("invalid compiler request", err)
+
 		return
 	}
 	cmd := req.Cmd[0]
@@ -79,21 +85,39 @@ func checkCSharpCompilerRequest(t *testing.T, r *http.Request, command execution
 }
 
 func csFile(name, source string) contracts.SourceFile {
-	return contracts.SourceFile{Path: name, ContentB64: base64.StdEncoding.EncodeToString([]byte(source))}
+	return contracts.SourceFile{
+		Path:       name,
+		ContentB64: base64.StdEncoding.EncodeToString([]byte(source)),
+	}
 }
 
 func csharpCommand(t *testing.T, files ...contracts.SourceFile) execution.ExecutionCommand {
 	t.Helper()
 	req := contracts.RunRequest{
 		AttemptID: "csharp-execution-fixture",
-		Code:      contracts.CodeSpec{Entrypoint: files[0].Path, Files: files},
-		Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"1", "2"}},
-		Limits:    contracts.Limits{CPUms: 500, Wallms: 1000, MemoryMB: 128, PIDs: 32, StdoutBytes: 1024, StderrBytes: 1024, WorkspaceBytes: 1 << 20},
+		Code: contracts.CodeSpec{
+			Entrypoint: files[0].Path,
+			Files:      files,
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{"1", "2"},
+		},
+		Limits: contracts.Limits{
+			CPUms:          500,
+			Wallms:         1000,
+			MemoryMB:       128,
+			PIDs:           32,
+			StdoutBytes:    1024,
+			StderrBytes:    1024,
+			WorkspaceBytes: 1 << 20,
+		},
 	}
 	cmd, err := (csharp.Adapter{}).BuildCommand(t.Context(), req, languages.ResolvedLanguage{})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return cmd
 }
 
@@ -144,19 +168,50 @@ Console.WriteLine(Helper.Score(int.Parse(Console.ReadLine()!)));`),
 		status contracts.ExecutionStatus
 		limit  func(*execution.RuntimeLimits)
 	}{
-		{name: "multi-file and isolated cases", files: files, status: contracts.StatusOK},
-		{name: "syntax error", files: []contracts.SourceFile{csFile("Program.cs", "System.Console.WriteLine(")}, status: contracts.StatusCompileError},
-		{name: "type error", files: []contracts.SourceFile{csFile("Program.cs", `int value = "not a number";`)}, status: contracts.StatusCompileError},
-		{name: "missing library", files: []contracts.SourceFile{csFile("Program.cs", "using NotInstalled; System.Console.WriteLine(1);")},
-			status: contracts.StatusCompileError},
-		{name: "wall limit", files: []contracts.SourceFile{csFile("Program.cs", "System.Threading.Thread.Sleep(1500);")},
-			status: contracts.StatusTimeLimitExceeded, limit: func(l *execution.RuntimeLimits) { l.WallMS = 300 }},
-		{name: "output limit", files: []contracts.SourceFile{csFile("Program.cs", `System.Console.WriteLine("01234567890123456789");`)},
-			status: contracts.StatusOutputLimitExceeded, limit: func(l *execution.RuntimeLimits) { l.StdoutBytes = 8 }},
-		{name: "workspace limit", files: []contracts.SourceFile{csFile("Program.cs", "System.Console.WriteLine(1);")},
-			status: contracts.StatusOutputLimitExceeded, limit: func(l *execution.RuntimeLimits) { l.WorkspaceBytes = 16 }},
-		{name: "assembly size limit", files: []contracts.SourceFile{csFile("Program.cs",
-			`System.Console.WriteLine("`+strings.Repeat("a", 520<<10)+`");`)}, status: contracts.StatusOutputLimitExceeded},
+		{
+			name:   "multi-file and isolated cases",
+			files:  files,
+			status: contracts.StatusOK,
+		},
+		{
+			name:   "syntax error",
+			files:  []contracts.SourceFile{csFile("Program.cs", "System.Console.WriteLine(")},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "type error",
+			files:  []contracts.SourceFile{csFile("Program.cs", `int value = "not a number";`)},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "missing library",
+			files:  []contracts.SourceFile{csFile("Program.cs", "using NotInstalled; System.Console.WriteLine(1);")},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "wall limit",
+			files:  []contracts.SourceFile{csFile("Program.cs", "System.Threading.Thread.Sleep(1500);")},
+			status: contracts.StatusTimeLimitExceeded,
+			limit:  func(l *execution.RuntimeLimits) { l.WallMS = 300 },
+		},
+		{
+			name:   "output limit",
+			files:  []contracts.SourceFile{csFile("Program.cs", `System.Console.WriteLine("01234567890123456789");`)},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(l *execution.RuntimeLimits) { l.StdoutBytes = 8 },
+		},
+		{
+			name:   "workspace limit",
+			files:  []contracts.SourceFile{csFile("Program.cs", "System.Console.WriteLine(1);")},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(l *execution.RuntimeLimits) { l.WorkspaceBytes = 16 },
+		},
+		{
+			name: "assembly size limit",
+			files: []contracts.SourceFile{csFile("Program.cs",
+				`System.Console.WriteLine("`+strings.Repeat("a", 520<<10)+`");`)},
+			status: contracts.StatusOutputLimitExceeded,
+		},
 	} {
 		t.Run(sc.name, func(t *testing.T) {
 			cmd := csharpCommand(t, sc.files...)

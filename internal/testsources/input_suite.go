@@ -16,7 +16,11 @@ import (
 // ResolveInputs загружает только stdin; эталоны и checker остаются в tasks.
 func (p *ObjectStorageProvider) ResolveInputs(ctx context.Context, req contracts.RunRequest) (contracts.RunRequest, error) {
 	fail := func(reason string, retry bool) (contracts.RunRequest, error) {
-		return contracts.RunRequest{}, SourceError{Reason: reason, Retryable: retry, Err: ErrInvalidSuite}
+		return contracts.RunRequest{}, SourceError{
+			Reason:    reason,
+			Retryable: retry,
+			Err:       ErrInvalidSuite,
+		}
 	}
 	if p == nil || p.store == nil {
 		return fail("object_storage_tests_disabled", false)
@@ -40,6 +44,7 @@ func (p *ObjectStorageProvider) ResolveInputs(ctx context.Context, req contracts
 		if errors.Is(err, objectstore.ErrTooLarge) {
 			return fail("input_suite_too_large", false)
 		}
+
 		return fail("input_suite_fetch_failed", true)
 	}
 	maxBytes := suiteByteLimit(p.cfg.MaxBytes)
@@ -74,6 +79,10 @@ func (p *ObjectStorageProvider) ResolveInputs(ctx context.Context, req contracts
 		return fail("input_suite_too_large", false)
 	}
 	req.PrivateInputs = true
-	req.Execution = &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: manifest.Inputs}
+	req.Execution = &contracts.ExecutionSpec{
+		Mode:   contracts.ExecutionMode,
+		Inputs: manifest.Inputs,
+	}
+
 	return req, nil
 }

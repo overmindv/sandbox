@@ -30,7 +30,10 @@ func TestLiveWorkerBuildsGoOutsideRunTimeout(t *testing.T) {
 	cfg.Observability.MetricsEnabled = false
 
 	req := validPipelineExecutionRunRequest()
-	req.Language = contracts.LanguageSpec{ID: "go", Version: "1.26"}
+	req.Language = contracts.LanguageSpec{
+		ID:      "go",
+		Version: "1.26",
+	}
 	req.Code.Entrypoint = "solution.go"
 	req.Code.Files = []contracts.SourceFile{{
 		Path: "solution.go",
@@ -54,11 +57,18 @@ func runCompiledWorkerFixture(t *testing.T, cfg config.Config, req contracts.Run
 	if err != nil {
 		t.Fatal(err)
 	}
-	consumer := &pipelineConsumer{messages: []kafka.Message{{
-		Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: payload,
-	}}}
+	consumer := &pipelineConsumer{
+		messages: []kafka.Message{{
+			Topic: cfg.Kafka.Topics.Requests,
+			Key:   []byte(req.SubmissionID),
+			Value: payload,
+		}},
+	}
 	producer := &pipelineProducer{}
-	worker, err := app.NewWorkerWithDeps(cfg, nil, app.WorkerDeps{Consumer: consumer, Producer: producer})
+	worker, err := app.NewWorkerWithDeps(cfg, nil, app.WorkerDeps{
+		Consumer: consumer,
+		Producer: producer,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,5 +95,6 @@ func runCompiledWorkerFixture(t *testing.T, cfg config.Config, req contracts.Run
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return result
 }

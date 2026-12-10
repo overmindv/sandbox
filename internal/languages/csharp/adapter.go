@@ -64,5 +64,6 @@ func (Adapter) BuildCommand(_ context.Context, req contracts.RunRequest, resolve
 		"DOTNET_PROCESSOR_COUNT":   "1",
 		"DOTNET_GCHeapHardLimit":   "0x" + strconv.FormatInt(cmd.RuntimeLimits.MemoryBytes/2, 16),
 	}
+
 	return cmd, nil
 }

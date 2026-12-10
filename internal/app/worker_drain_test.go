@@ -26,13 +26,24 @@ func TestWorkerDrain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			msg := kafka.Message{Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: payload}
-			queue := &pipelineConsumer{messages: []kafka.Message{msg, msg}}
-			consumer := &drainConsumer{Consumer: queue, closed: make(chan struct{})}
+			msg := kafka.Message{
+				Topic: cfg.Kafka.Topics.Requests,
+				Key:   []byte(req.SubmissionID),
+				Value: payload,
+			}
+			queue := &pipelineConsumer{
+				messages: []kafka.Message{msg, msg},
+			}
+			consumer := &drainConsumer{
+				Consumer: queue,
+				closed:   make(chan struct{}),
+			}
 			producer := &pipelineProducer{}
 			executor := newDrainExecutor()
 			w, err := app.NewWorkerWithDeps(cfg, nil, app.WorkerDeps{
-				Consumer: consumer, Producer: producer, Executor: executor,
+				Consumer: consumer,
+				Producer: producer,
+				Executor: executor,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -54,6 +65,7 @@ func TestWorkerDrain(t *testing.T) {
 				if !errors.Is(err, context.DeadlineExceeded) || len(queue.committed) != 0 || len(producer.Messages()) != 0 {
 					t.Error("timed-out work was not canceled without a result or commit", err)
 				}
+
 				return
 			}
 			if err != nil || len(queue.committed) != 1 || len(producer.Messages()) != 1 {
@@ -69,9 +81,17 @@ func TestWorkerDrain(t *testing.T) {
 
 func TestWorkerDrainWhileIdle(t *testing.T) {
 	cfg := drainConfig()
-	idle := &pollingConsumer{polling: make(chan struct{})}
-	consumer := &drainConsumer{Consumer: idle, closed: make(chan struct{})}
-	w, err := app.NewWorkerWithDeps(cfg, nil, app.WorkerDeps{Consumer: consumer, Producer: &pipelineProducer{}})
+	idle := &pollingConsumer{
+		polling: make(chan struct{}),
+	}
+	consumer := &drainConsumer{
+		Consumer: idle,
+		closed:   make(chan struct{}),
+	}
+	w, err := app.NewWorkerWithDeps(cfg, nil, app.WorkerDeps{
+		Consumer: consumer,
+		Producer: &pipelineProducer{},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +112,7 @@ type pollingConsumer struct {
 func (c *pollingConsumer) FetchMessage(ctx context.Context) (kafka.Message, error) {
 	close(c.polling)
 	<-ctx.Done()
+
 	return kafka.Message{}, ctx.Err()
 }
 
@@ -102,6 +123,7 @@ type drainConsumer struct {
 
 func (c *drainConsumer) Close() error {
 	defer close(c.closed)
+
 	return c.Consumer.Close()
 }
 
@@ -113,7 +135,11 @@ type drainExecutor struct {
 }
 
 func newDrainExecutor() *drainExecutor {
-	return &drainExecutor{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
+	return &drainExecutor{
+		started:  make(chan struct{}),
+		release:  make(chan struct{}),
+		canceled: make(chan struct{}),
+	}
 }
 
 func (e *drainExecutor) Execute(ctx context.Context, cmd execution.ExecutionCommand) (execution.ExecutionResult, error) {
@@ -121,6 +147,7 @@ func (e *drainExecutor) Execute(ctx context.Context, cmd execution.ExecutionComm
 	select {
 	case <-ctx.Done():
 		close(e.canceled)
+
 		return execution.ExecutionResult{}, ctx.Err()
 	case <-e.release:
 		return e.countingExecutor.Execute(ctx, cmd)
@@ -132,6 +159,7 @@ func drainConfig() config.Config {
 	cfg.Server.HealthAddr = "127.0.0.1:0"
 	cfg.Observability.MetricsEnabled = false
 	cfg.App.ShutdownTimeoutMS = 3000
+
 	return cfg
 }
 
@@ -141,6 +169,7 @@ func startDrainWorker(t *testing.T, w *app.Worker) (context.CancelFunc, <-chan e
 	t.Cleanup(cancel)
 	done := make(chan error, 1)
 	go func() { done <- w.Run(ctx) }()
+
 	return cancel, done
 }
 
@@ -160,6 +189,7 @@ func waitDrainResult(t *testing.T, done <-chan error) error {
 		return err
 	case <-time.After(8 * time.Second):
 		t.Fatal("worker did not stop")
+
 		return nil
 	}
 }

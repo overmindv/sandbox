@@ -30,8 +30,12 @@ func startSuiteResolve(ctx context.Context, provider *ObjectStorageProvider, req
 	result := make(chan suiteOutcome, 1)
 	go func() {
 		resolved, err := provider.Resolve(ctx, req)
-		result <- suiteOutcome{request: resolved, err: err}
+		result <- suiteOutcome{
+			request: resolved,
+			err:     err,
+		}
 	}()
+
 	return result
 }
 
@@ -44,6 +48,7 @@ func sharedSuiteRequest(t testing.TB, suite Suite) ([]byte, contracts.RunRequest
 	req := validObjectStorageRunRequest()
 	req.Tests.SuiteID, req.Tests.Version = suite.SuiteID, suite.Version
 	req.Tests.ChecksumSHA256 = SHA256Hex(payload)
+
 	return payload, req
 }
 
@@ -98,6 +103,7 @@ func TestSharedSuiteColdBurst(t *testing.T) {
 					out := <-result
 					if out.err != nil || len(out.request.Tests.Files) != 1 || out.request.Tests.Files[0].Path != validSuite().Files[0].Path {
 						t.Errorf("resolve cold suite: %v", out.err)
+
 						continue
 					}
 					out.request.Tests.Files[0].Path = "changed.py"
@@ -169,8 +175,10 @@ func TestSharedSuiteAllCanceledRetainsSlotUntilReaderStops(t *testing.T) {
 			if calls.Add(1) == 1 {
 				<-ctx.Done()
 				<-finish
+
 				return nil, ctx.Err()
 			}
+
 			return payload, nil
 		})
 		cfg := modeCacheConfig()
@@ -256,6 +264,7 @@ func TestSharedSuiteFetchTimeout(t *testing.T) {
 		_, req := sharedSuiteRequest(t, validSuite())
 		reader := suiteReaderFunc(func(ctx context.Context, _, _ string) ([]byte, error) {
 			<-ctx.Done()
+
 			return nil, ctx.Err()
 		})
 		cfg := modeCacheConfig()
@@ -285,6 +294,7 @@ func TestSharedSuiteBoundedParallelism(t *testing.T) {
 			key, err := SuiteKey("sandbox-tests", suite.SuiteID, suite.Version)
 			if err != nil {
 				t.Error(err)
+
 				return
 			}
 			payloads[key], requests[i] = payload, req
@@ -342,6 +352,7 @@ func TestSharedSuiteLatePayloadIsRejected(t *testing.T) {
 		payload, req := sharedSuiteRequest(t, validSuite())
 		reader := suiteReaderFunc(func(ctx context.Context, _, _ string) ([]byte, error) {
 			<-ctx.Done()
+
 			return payload, nil
 		})
 		cfg := modeCacheConfig()
@@ -386,6 +397,7 @@ func TestSharedSuiteFailureIsNotCached(t *testing.T) {
 							return []byte("{"), nil
 						}
 					}
+
 					return payload, nil
 				})
 				provider := NewObjectStorageProvider(modeCacheConfig(), reader)

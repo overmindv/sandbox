@@ -48,6 +48,7 @@ func TestLiveGoJudgeRuntimeVersions(t *testing.T) {
 			for _, version := range language.Versions {
 				if version.Default {
 					want = version.RuntimeVersion
+
 					break
 				}
 			}
@@ -84,6 +85,7 @@ func TestLiveGoJudgeRunsPythonPytest(t *testing.T) {
 	executor, err := NewExecutor(liveGoJudgeConfig())
 	if err != nil {
 		t.Errorf("new go-judge executor: %v", err)
+
 		return
 	}
 
@@ -114,6 +116,7 @@ func TestLiveGoJudgeRunsPythonPytest(t *testing.T) {
 	result, err := executor.Execute(ctx, command)
 	if err != nil {
 		t.Errorf("execute live go-judge command: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusPassed {
@@ -146,17 +149,25 @@ func TestLiveGoJudgeRunsGoTest(t *testing.T) {
 	executor, err := NewExecutor(cfg)
 	if err != nil {
 		t.Errorf("new go-judge executor: %v", err)
+
 		return
 	}
 
 	command := validGoJudgeCommand()
 	command.ID = "live-go-test"
 	command.AttemptID = "live-go-test"
-	command.Language = contracts.LanguageSpec{ID: "go", Version: "1.26"}
+	command.Language = contracts.LanguageSpec{
+		ID:      "go",
+		Version: "1.26",
+	}
 	command.Adapter = "go"
 	command.RuntimeLimits = execution.RuntimeLimits{
-		CPUms: profile.CPUms, WallMS: profile.WallMS, MemoryBytes: int64(profile.MemoryMB) << 20,
-		PIDs: profile.PIDs, StdoutBytes: profile.StdoutBytes, StderrBytes: profile.StderrBytes,
+		CPUms:          profile.CPUms,
+		WallMS:         profile.WallMS,
+		MemoryBytes:    int64(profile.MemoryMB) << 20,
+		PIDs:           profile.PIDs,
+		StdoutBytes:    profile.StdoutBytes,
+		StderrBytes:    profile.StderrBytes,
 		WorkspaceBytes: int64(profile.WorkspaceBytes),
 	}
 	command.Argv = []string{"/usr/local/go/bin/go", "test", "-json", "-p", "1", "./..."}
@@ -194,6 +205,7 @@ func TestLiveGoJudgeRunsGoTest(t *testing.T) {
 	result, err := executor.Execute(ctx, command)
 	if err != nil {
 		t.Errorf("execute live go-judge Go command: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusPassed {
@@ -209,6 +221,7 @@ func liveGoJudgeConfig() config.GoJudgeClient {
 	if baseURL == "" {
 		baseURL = "http://localhost:5050"
 	}
+
 	return config.GoJudgeClient{
 		BaseURL:            baseURL,
 		RequestTimeoutMS:   10000,

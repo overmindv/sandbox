@@ -58,5 +58,6 @@ func (a AdmissionController) Check(job Job) error {
 			return ErrJobTooOld
 		}
 	}
+
 	return nil
 }

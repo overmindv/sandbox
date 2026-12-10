@@ -42,6 +42,7 @@ func TestWorkerPipelineKafkaRequestToFakeResult(t *testing.T) {
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -72,6 +73,7 @@ func TestWorkerPipelineKafkaRequestToFakeResult(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -79,6 +81,7 @@ func TestWorkerPipelineKafkaRequestToFakeResult(t *testing.T) {
 	defer cancel()
 	if err := worker.Start(ctx); err != nil {
 		t.Errorf("start worker: %v", err)
+
 		return
 	}
 	t.Cleanup(func() {
@@ -89,6 +92,7 @@ func TestWorkerPipelineKafkaRequestToFakeResult(t *testing.T) {
 
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process once: %v", err)
+
 		return
 	}
 
@@ -97,6 +101,7 @@ func TestWorkerPipelineKafkaRequestToFakeResult(t *testing.T) {
 	}
 	if len(producer.messages) != 1 {
 		t.Errorf("expected one result message, got %d", len(producer.messages))
+
 		return
 	}
 
@@ -111,6 +116,7 @@ func TestWorkerPipelineKafkaRequestToFakeResult(t *testing.T) {
 	result, err := kafka.DecodeRunResult(resultMessage.Value)
 	if err != nil {
 		t.Errorf("decode result: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusFailed {
@@ -129,19 +135,25 @@ func TestWorkerPipelineKafkaRequestToFakeResult(t *testing.T) {
 	run, ok, err := store.GetRunBySubmission(context.Background(), req.SubmissionID)
 	if err != nil {
 		t.Errorf("get stored run: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected run to be stored")
+
 		return
 	}
-	outboxEvents, err := store.ListOutboxEvents(context.Background(), storage.OutboxFilter{Status: storage.OutboxStatusPending})
+	outboxEvents, err := store.ListOutboxEvents(context.Background(), storage.OutboxFilter{
+		Status: storage.OutboxStatusPending,
+	})
 	if err != nil {
 		t.Errorf("list outbox events: %v", err)
+
 		return
 	}
 	if len(outboxEvents) != 1 {
 		t.Errorf("expected one pending outbox event, got %d", len(outboxEvents))
+
 		return
 	}
 	if outboxEvents[0].RunID != run.RunID || outboxEvents[0].AttemptID != req.AttemptID {
@@ -186,6 +198,7 @@ func TestWorkerPipelineExecutionModeToFakeResult(t *testing.T) {
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -216,6 +229,7 @@ func TestWorkerPipelineExecutionModeToFakeResult(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -223,6 +237,7 @@ func TestWorkerPipelineExecutionModeToFakeResult(t *testing.T) {
 	defer cancel()
 	if err := worker.Start(ctx); err != nil {
 		t.Errorf("start worker: %v", err)
+
 		return
 	}
 	t.Cleanup(func() {
@@ -233,17 +248,20 @@ func TestWorkerPipelineExecutionModeToFakeResult(t *testing.T) {
 
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process once: %v", err)
+
 		return
 	}
 
 	if len(producer.messages) != 1 {
 		t.Errorf("expected one result message, got %d", len(producer.messages))
+
 		return
 	}
 
 	result, err := kafka.DecodeRunResult(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode result: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusOK {
@@ -294,6 +312,7 @@ func TestWorkerPipelineSharedExecutionFixtures(t *testing.T) {
 			payload, err = kafka.EncodeRunRequest(req)
 			if err != nil {
 				t.Errorf("encode request: %v", err)
+
 				return
 			}
 
@@ -324,6 +343,7 @@ func TestWorkerPipelineSharedExecutionFixtures(t *testing.T) {
 			})
 			if err != nil {
 				t.Errorf("new worker with deps: %v", err)
+
 				return
 			}
 
@@ -331,6 +351,7 @@ func TestWorkerPipelineSharedExecutionFixtures(t *testing.T) {
 			defer cancel()
 			if err := worker.Start(ctx); err != nil {
 				t.Errorf("start worker: %v", err)
+
 				return
 			}
 			t.Cleanup(func() {
@@ -341,17 +362,20 @@ func TestWorkerPipelineSharedExecutionFixtures(t *testing.T) {
 
 			if err := worker.ProcessOnce(ctx); err != nil {
 				t.Errorf("process once: %v", err)
+
 				return
 			}
 
 			if len(producer.messages) != 1 {
 				t.Errorf("expected one result message, got %d", len(producer.messages))
+
 				return
 			}
 
 			result, err := kafka.DecodeRunResult(producer.messages[0].Value)
 			if err != nil {
 				t.Errorf("decode result: %v; logs: %s", err, logs.String())
+
 				return
 			}
 			if result.Status != contracts.StatusOK {
@@ -397,6 +421,7 @@ func TestWorkerPipelineKafkaGoRequestToFakeResult(t *testing.T) {
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode Go request: %v", err)
+
 		return
 	}
 
@@ -427,6 +452,7 @@ func TestWorkerPipelineKafkaGoRequestToFakeResult(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -434,6 +460,7 @@ func TestWorkerPipelineKafkaGoRequestToFakeResult(t *testing.T) {
 	defer cancel()
 	if err := worker.Start(ctx); err != nil {
 		t.Errorf("start worker: %v", err)
+
 		return
 	}
 	t.Cleanup(func() {
@@ -444,6 +471,7 @@ func TestWorkerPipelineKafkaGoRequestToFakeResult(t *testing.T) {
 
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process Go request once: %v", err)
+
 		return
 	}
 
@@ -452,12 +480,14 @@ func TestWorkerPipelineKafkaGoRequestToFakeResult(t *testing.T) {
 	}
 	if len(producer.messages) != 1 {
 		t.Errorf("expected one Go result message, got %d", len(producer.messages))
+
 		return
 	}
 
 	result, err := kafka.DecodeRunResult(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode Go result: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusPassed {
@@ -495,11 +525,15 @@ func TestWorkerPipelineStoresLargeStdoutArtifact(t *testing.T) {
 
 	req := validPipelineRunRequest()
 	req.Tests = contracts.TestSpec{}
-	req.Execution = &contracts.ExecutionSpec{Mode: "execution", Inputs: []string{"public"}}
+	req.Execution = &contracts.ExecutionSpec{
+		Mode:   "execution",
+		Inputs: []string{"public"},
+	}
 	req.Metadata = map[string]any{"run_mode": "samples"}
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -524,24 +558,29 @@ func TestWorkerPipelineStoresLargeStdoutArtifact(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("create filesystem object store: %v", err)
+
 		return
 	}
 	artifactManager, err := artifacts.NewManager(cfg.Storage.Artifacts, objectStore)
 	if err != nil {
 		t.Errorf("create artifact manager: %v", err)
+
 		return
 	}
 
 	worker, err := app.NewWorkerWithDeps(cfg, observability.NewLogger("debug", "json", nil), app.WorkerDeps{
-		Consumer:  consumer,
-		Producer:  producer,
-		RunStore:  store,
-		Executor:  &stdoutExecutor{stdout: strings.Repeat("x", 64)},
+		Consumer: consumer,
+		Producer: producer,
+		RunStore: store,
+		Executor: &stdoutExecutor{
+			stdout: strings.Repeat("x", 64),
+		},
 		Metrics:   metrics,
 		Artifacts: artifactManager,
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -549,6 +588,7 @@ func TestWorkerPipelineStoresLargeStdoutArtifact(t *testing.T) {
 	defer cancel()
 	if err := worker.Start(ctx); err != nil {
 		t.Errorf("start worker: %v", err)
+
 		return
 	}
 	t.Cleanup(func() {
@@ -559,16 +599,19 @@ func TestWorkerPipelineStoresLargeStdoutArtifact(t *testing.T) {
 
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process once: %v", err)
+
 		return
 	}
 	if len(producer.messages) != 1 {
 		t.Errorf("expected one result message, got %d", len(producer.messages))
+
 		return
 	}
 
 	result, err := kafka.DecodeRunResult(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode result: %v", err)
+
 		return
 	}
 	if result.Logs.Stdout != strings.Repeat("x", 8) {
@@ -579,12 +622,14 @@ func TestWorkerPipelineStoresLargeStdoutArtifact(t *testing.T) {
 	}
 	if result.Logs.StdoutArtifact == nil {
 		t.Error("expected stdout artifact reference")
+
 		return
 	}
 
 	artifactBody, err := objectStore.Get(context.Background(), result.Logs.StdoutArtifact.Bucket, result.Logs.StdoutArtifact.Key)
 	if err != nil {
 		t.Errorf("get stdout artifact: %v", err)
+
 		return
 	}
 	if string(artifactBody) != strings.Repeat("x", 64) {
@@ -594,19 +639,23 @@ func TestWorkerPipelineStoresLargeStdoutArtifact(t *testing.T) {
 	attempt, ok, err := store.GetAttempt(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("get attempt: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected stored attempt")
+
 		return
 	}
 	artifactRows, err := store.ListArtifacts(context.Background(), attempt.RunID, req.AttemptID)
 	if err != nil {
 		t.Errorf("list artifacts: %v", err)
+
 		return
 	}
 	if len(artifactRows) != 1 {
 		t.Errorf("expected one artifact row, got %d", len(artifactRows))
+
 		return
 	}
 	if artifactRows[0].ObjectKey != result.Logs.StdoutArtifact.Key {
@@ -647,6 +696,7 @@ func TestWorkerPipelineResolvesObjectStorageTests(t *testing.T) {
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -675,6 +725,7 @@ func TestWorkerPipelineResolvesObjectStorageTests(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -682,6 +733,7 @@ func TestWorkerPipelineResolvesObjectStorageTests(t *testing.T) {
 	defer cancel()
 	if err := worker.Start(ctx); err != nil {
 		t.Errorf("start worker: %v", err)
+
 		return
 	}
 	t.Cleanup(func() {
@@ -692,15 +744,18 @@ func TestWorkerPipelineResolvesObjectStorageTests(t *testing.T) {
 
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process once: %v", err)
+
 		return
 	}
 	if len(producer.messages) != 1 {
 		t.Errorf("expected one result message, got %d", len(producer.messages))
+
 		return
 	}
 	result, err := kafka.DecodeRunResult(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode result: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusPassed {
@@ -709,15 +764,18 @@ func TestWorkerPipelineResolvesObjectStorageTests(t *testing.T) {
 	run, ok, err := store.GetRunBySubmission(context.Background(), req.SubmissionID)
 	if err != nil {
 		t.Errorf("get run: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected run")
+
 		return
 	}
 	tests, err := store.ListRunTests(context.Background(), run.RunID)
 	if err != nil {
 		t.Errorf("list run tests: %v", err)
+
 		return
 	}
 	if len(tests) != 1 || tests[0].Source != string(contracts.TestSourceObjectStorage) {
@@ -741,10 +799,14 @@ func TestWorkerPipelineUnsupportedLanguageResult(t *testing.T) {
 	cfg.Scheduler.Queue.EnqueueTimeoutMS = 10
 
 	req := validPipelineRunRequest()
-	req.Language = contracts.LanguageSpec{ID: "javascript", Version: "22"}
+	req.Language = contracts.LanguageSpec{
+		ID:      "javascript",
+		Version: "22",
+	}
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -770,6 +832,7 @@ func TestWorkerPipelineUnsupportedLanguageResult(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -777,6 +840,7 @@ func TestWorkerPipelineUnsupportedLanguageResult(t *testing.T) {
 	defer cancel()
 	if err := worker.Start(ctx); err != nil {
 		t.Errorf("start worker: %v", err)
+
 		return
 	}
 	t.Cleanup(func() {
@@ -787,16 +851,19 @@ func TestWorkerPipelineUnsupportedLanguageResult(t *testing.T) {
 
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process once: %v", err)
+
 		return
 	}
 	if len(producer.messages) != 1 {
 		t.Errorf("expected one result message, got %d", len(producer.messages))
+
 		return
 	}
 
 	result, err := kafka.DecodeRunResult(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode result: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusUnsupportedLanguage {
@@ -822,6 +889,7 @@ func TestWorkerPipelineDuplicateAttemptRepublishesKnownResult(t *testing.T) {
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -855,6 +923,7 @@ func TestWorkerPipelineDuplicateAttemptRepublishesKnownResult(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -862,6 +931,7 @@ func TestWorkerPipelineDuplicateAttemptRepublishesKnownResult(t *testing.T) {
 	defer cancel()
 	if err := worker.Start(ctx); err != nil {
 		t.Errorf("start worker: %v", err)
+
 		return
 	}
 	t.Cleanup(func() {
@@ -872,10 +942,12 @@ func TestWorkerPipelineDuplicateAttemptRepublishesKnownResult(t *testing.T) {
 
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process first message: %v", err)
+
 		return
 	}
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process duplicate message: %v", err)
+
 		return
 	}
 
@@ -889,17 +961,20 @@ func TestWorkerPipelineDuplicateAttemptRepublishesKnownResult(t *testing.T) {
 	messages := producer.Messages()
 	if len(messages) != 2 {
 		t.Errorf("expected two result messages, got %d", len(messages))
+
 		return
 	}
 
 	first, err := kafka.DecodeRunResult(messages[0].Value)
 	if err != nil {
 		t.Errorf("decode first result: %v", err)
+
 		return
 	}
 	second, err := kafka.DecodeRunResult(messages[1].Value)
 	if err != nil {
 		t.Errorf("decode duplicate result: %v", err)
+
 		return
 	}
 	if first.AttemptID != req.AttemptID || second.AttemptID != req.AttemptID {
@@ -933,6 +1008,7 @@ func TestWorkerPipelineRetryableExecutorErrorSchedulesRetry(t *testing.T) {
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -954,11 +1030,14 @@ func TestWorkerPipelineRetryableExecutorErrorSchedulesRetry(t *testing.T) {
 	worker, err := app.NewWorkerWithDeps(cfg, observability.NewLogger("debug", "json", nil), app.WorkerDeps{
 		Consumer: consumer,
 		Producer: producer,
-		Executor: &failingExecutor{err: errors.New("go-judge unavailable")},
+		Executor: &failingExecutor{
+			err: errors.New("go-judge unavailable"),
+		},
 		RunStore: store,
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -966,6 +1045,7 @@ func TestWorkerPipelineRetryableExecutorErrorSchedulesRetry(t *testing.T) {
 	defer cancel()
 	if err := worker.Start(ctx); err != nil {
 		t.Errorf("start worker: %v", err)
+
 		return
 	}
 	t.Cleanup(func() {
@@ -976,6 +1056,7 @@ func TestWorkerPipelineRetryableExecutorErrorSchedulesRetry(t *testing.T) {
 
 	if err := worker.ProcessOnce(ctx); err != nil {
 		t.Errorf("process retryable message: %v", err)
+
 		return
 	}
 	if len(consumer.committed) != 1 {
@@ -985,6 +1066,7 @@ func TestWorkerPipelineRetryableExecutorErrorSchedulesRetry(t *testing.T) {
 	messages := producer.Messages()
 	if len(messages) != 1 {
 		t.Errorf("expected one retry message, got %d", len(messages))
+
 		return
 	}
 	if messages[0].Topic != cfg.Kafka.Topics.Retry {
@@ -997,10 +1079,12 @@ func TestWorkerPipelineRetryableExecutorErrorSchedulesRetry(t *testing.T) {
 	attempt, ok, err := store.GetAttempt(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("get attempt: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected stored attempt")
+
 		return
 	}
 	if attempt.Status != storage.AttemptStatusFailedInternal {
@@ -1010,13 +1094,17 @@ func TestWorkerPipelineRetryableExecutorErrorSchedulesRetry(t *testing.T) {
 		t.Errorf("expected execution_infra_error reason, got %#v", attempt)
 	}
 
-	outboxEvents, err := store.ListOutboxEvents(context.Background(), storage.OutboxFilter{Status: storage.OutboxStatusPending})
+	outboxEvents, err := store.ListOutboxEvents(context.Background(), storage.OutboxFilter{
+		Status: storage.OutboxStatusPending,
+	})
 	if err != nil {
 		t.Errorf("list outbox events: %v", err)
+
 		return
 	}
 	if len(outboxEvents) != 1 {
 		t.Errorf("expected one retry outbox event, got %d", len(outboxEvents))
+
 		return
 	}
 	if outboxEvents[0].EventType != storage.OutboxEventRetryReady {
@@ -1041,6 +1129,7 @@ func TestWorkerRunConsumesKafkaUntilShutdown(t *testing.T) {
 	payload, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -1072,6 +1161,7 @@ func TestWorkerRunConsumesKafkaUntilShutdown(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("new worker with deps: %v", err)
+
 		return
 	}
 
@@ -1086,6 +1176,7 @@ func TestWorkerRunConsumesKafkaUntilShutdown(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Error("expected worker run loop to publish result")
 		cancel()
+
 		return
 	}
 
@@ -1116,11 +1207,13 @@ func (c *pipelineConsumer) FetchMessage(context.Context) (kafka.Message, error) 
 	}
 	msg := c.messages[0]
 	c.messages = c.messages[1:]
+
 	return msg, nil
 }
 
 func (c *pipelineConsumer) CommitMessages(_ context.Context, messages ...kafka.Message) error {
 	c.committed = append(c.committed, messages...)
+
 	return nil
 }
 
@@ -1141,6 +1234,7 @@ func (p *pipelineProducer) WriteMessages(_ context.Context, messages ...kafka.Me
 	if p.onWrite != nil {
 		p.onWrite()
 	}
+
 	return nil
 }
 
@@ -1153,6 +1247,7 @@ func (p *pipelineProducer) Messages() []kafka.Message {
 	defer p.mu.Unlock()
 	messages := make([]kafka.Message, len(p.messages))
 	copy(messages, p.messages)
+
 	return messages
 }
 
@@ -1243,7 +1338,10 @@ func validPipelineGoRunRequest() contracts.RunRequest {
 	req := validPipelineRunRequest()
 	req.SubmissionID = "55555555-5555-4555-8555-555555555555"
 	req.AttemptID = "66666666-6666-4666-8666-666666666666"
-	req.Language = contracts.LanguageSpec{ID: "go", Version: "1.26"}
+	req.Language = contracts.LanguageSpec{
+		ID:      "go",
+		Version: "1.26",
+	}
 	req.Code = contracts.CodeSpec{
 		Entrypoint: "solution.go",
 		Files: []contracts.SourceFile{
@@ -1266,6 +1364,7 @@ func validPipelineGoRunRequest() contracts.RunRequest {
 	}
 	req.TraceID = "trace-pipeline-go"
 	req.CreatedAt = time.Now().UTC()
+
 	return req
 }
 
@@ -1290,12 +1389,14 @@ func objectStorageTestProvider(t *testing.T) (testsources.TestSourceProvider, st
 	payload, err := json.Marshal(suite)
 	if err != nil {
 		t.Errorf("marshal suite: %v", err)
+
 		return testsources.InlineProvider{}, ""
 	}
 	store := objectstore.NewMemoryStore("tests")
 	key, err := testsources.SuiteKey("sandbox-tests", suite.SuiteID, suite.Version)
 	if err != nil {
 		t.Errorf("build suite key: %v", err)
+
 		return testsources.InlineProvider{}, ""
 	}
 	if _, err := store.Put(context.Background(), objectstore.Object{
@@ -1305,8 +1406,10 @@ func objectStorageTestProvider(t *testing.T) (testsources.TestSourceProvider, st
 		Content:     payload,
 	}); err != nil {
 		t.Errorf("put suite: %v", err)
+
 		return testsources.InlineProvider{}, ""
 	}
+
 	return testsources.NewResolver(
 		testsources.NewObjectStorageProvider(config.ObjectStorageTestsConfig{
 			Enabled:    true,
@@ -1333,11 +1436,15 @@ func (e *countingExecutor) Execute(context.Context, execution.ExecutionCommand) 
 	e.mu.Unlock()
 
 	exitCode := 0
+
 	return execution.ExecutionResult{
-		Status:          contracts.StatusPassed,
-		TestsTotal:      1,
-		TestsPassed:     1,
-		TestCases:       []contracts.TestCaseResult{{Name: "counting::passed", Status: "passed"}},
+		Status:      contracts.StatusPassed,
+		TestsTotal:  1,
+		TestsPassed: 1,
+		TestCases: []contracts.TestCaseResult{{
+			Name:   "counting::passed",
+			Status: "passed",
+		}},
 		Stdout:          "counting executor: passed\n",
 		CPUms:           1,
 		MemoryPeakBytes: 1024,
@@ -1353,6 +1460,7 @@ func (e *countingExecutor) Healthy() bool {
 func (e *countingExecutor) Calls() int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+
 	return e.calls
 }
 
@@ -1364,11 +1472,15 @@ type stdoutExecutor struct {
 
 func (e *stdoutExecutor) Execute(context.Context, execution.ExecutionCommand) (execution.ExecutionResult, error) {
 	exitCode := 0
+
 	return execution.ExecutionResult{
-		Status:          contracts.StatusPassed,
-		TestsTotal:      1,
-		TestsPassed:     1,
-		TestCases:       []contracts.TestCaseResult{{Name: "stdout::passed", Status: "passed"}},
+		Status:      contracts.StatusPassed,
+		TestsTotal:  1,
+		TestsPassed: 1,
+		TestCases: []contracts.TestCaseResult{{
+			Name:   "stdout::passed",
+			Status: "passed",
+		}},
 		Stdout:          e.stdout,
 		CPUms:           1,
 		MemoryPeakBytes: 1024,
@@ -1403,10 +1515,21 @@ func TestWorkerDisablesLegacyHarnessByDefault(t *testing.T) {
 		cfg.Server.HealthAddr = "127.0.0.1:0"
 		cfg.Observability.MetricsEnabled = false
 		payload, _ := kafka.EncodeRunRequest(req)
-		consumer := &pipelineConsumer{messages: []kafka.Message{{Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: payload}}}
+		consumer := &pipelineConsumer{
+			messages: []kafka.Message{{
+				Topic: cfg.Kafka.Topics.Requests,
+				Key:   []byte(req.SubmissionID),
+				Value: payload,
+			}},
+		}
 		producer := &pipelineProducer{}
 		executor := &countingExecutor{}
-		worker, err := app.NewWorkerWithDeps(cfg, observability.NewLogger("error", "json", nil), app.WorkerDeps{Consumer: consumer, Producer: producer, RunStore: storage.NewMemoryRunStore(), Executor: executor})
+		worker, err := app.NewWorkerWithDeps(cfg, observability.NewLogger("error", "json", nil), app.WorkerDeps{
+			Consumer: consumer,
+			Producer: producer,
+			RunStore: storage.NewMemoryRunStore(),
+			Executor: executor,
+		})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -73,11 +73,15 @@ func (e ValidationErrors) Error() string {
 		b.WriteString(": ")
 		b.WriteString(item.Message)
 	}
+
 	return b.String()
 }
 
 func (e *ValidationErrors) add(field, message string) {
-	*e = append(*e, ValidationError{Field: field, Message: message})
+	*e = append(*e, ValidationError{
+		Field:   field,
+		Message: message,
+	})
 }
 
 func ValidateRunRequest(req RunRequest) error {
@@ -141,6 +145,7 @@ func ValidateRunRequestWithOptions(req RunRequest, opts ValidationOptions) error
 	if len(errs) > 0 {
 		return errs
 	}
+
 	return nil
 }
 
@@ -162,6 +167,7 @@ func validateExecutionSpec(errs *ValidationErrors, spec *ExecutionSpec, opts Val
 		if !regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`).MatchString(ref.SuiteID) || ref.Version == "" || len(ref.Version) > 64 || !testRefPattern.MatchString(ref.Version) || ref.Version == "." || ref.Version == ".." || !checksumPattern.MatchString(ref.ChecksumSHA256) {
 			errs.add("execution.suite", "invalid immutable suite reference")
 		}
+
 		return
 	}
 	if len(spec.Inputs) == 0 {
@@ -212,6 +218,7 @@ func validateTests(errs *ValidationErrors, tests TestSpec, opts ValidationOption
 func validateFiles(errs *ValidationErrors, field string, files []SourceFile, maxFiles int, opts ValidationOptions) {
 	if len(files) == 0 {
 		errs.add(field, "must contain at least one file")
+
 		return
 	}
 	if len(files) > maxFiles {
@@ -237,6 +244,7 @@ func validateFiles(errs *ValidationErrors, field string, files []SourceFile, max
 func validateSafePath(errs *ValidationErrors, field, path string, maxLength int) {
 	if path == "" {
 		errs.add(field, "must not be empty")
+
 		return
 	}
 	if len(path) > maxLength {
@@ -260,6 +268,7 @@ func validateSafePath(errs *ValidationErrors, field, path string, maxLength int)
 	for _, segment := range strings.Split(path, "/") {
 		if segment == "." || segment == ".." || segment == "" {
 			errs.add(field, "must not contain current, parent, or empty segments")
+
 			return
 		}
 	}
@@ -268,16 +277,19 @@ func validateSafePath(errs *ValidationErrors, field, path string, maxLength int)
 func validateBase64Content(errs *ValidationErrors, field, content string, maxBytes int) {
 	if content == "" {
 		errs.add(field, "must not be empty")
+
 		return
 	}
 	if base64.StdEncoding.DecodedLen(len(content)) > maxBytes+2 {
 		errs.add(field, fmt.Sprintf("decoded content must be at most %d bytes", maxBytes))
+
 		return
 	}
 
 	decoded, err := base64.StdEncoding.DecodeString(content)
 	if err != nil {
 		errs.add(field, "must be valid base64")
+
 		return
 	}
 	if len(decoded) > maxBytes {

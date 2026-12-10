@@ -55,6 +55,7 @@ func TestProfileDisabledByDefault(t *testing.T) {
 				profile.Versions[0].Version != "7.0" || len(profile.Versions[0].TestModes) != 0 {
 				t.Error("unexpected TypeScript profile", profile)
 			}
+
 			return
 		}
 	}
@@ -63,14 +64,30 @@ func TestProfileDisabledByDefault(t *testing.T) {
 
 func request() contracts.RunRequest {
 	return contracts.RunRequest{
-		Code:      contracts.CodeSpec{Files: []contracts.SourceFile{{Path: "src/main.ts"}, {Path: "src/helper.ts"}}},
-		Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"1", "2"}},
-		Limits:    contracts.Limits{MemoryMB: 128, PIDs: 32},
+		Code: contracts.CodeSpec{
+			Files: []contracts.SourceFile{{
+				Path: "src/main.ts",
+			}, {
+				Path: "src/helper.ts",
+			}},
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{"1", "2"},
+		},
+		Limits: contracts.Limits{
+			MemoryMB: 128,
+			PIDs:     32,
+		},
 	}
 }
 
 func language() languages.ResolvedLanguage {
-	return languages.ResolvedLanguage{Version: config.LanguageVersionConfig{
-		FilePolicy: config.LanguageFilePolicy{DefaultEntrypoint: "src/main.ts"},
-	}}
+	return languages.ResolvedLanguage{
+		Version: config.LanguageVersionConfig{
+			FilePolicy: config.LanguageFilePolicy{
+				DefaultEntrypoint: "src/main.ts",
+			},
+		},
+	}
 }

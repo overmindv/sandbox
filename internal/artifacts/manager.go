@@ -23,7 +23,11 @@ type Manager struct {
 
 func NewManager(cfg config.ArtifactStorageConfig, store objectstore.Store) (*Manager, error) {
 	if !cfg.Enabled {
-		return &Manager{cfg: cfg, store: objectstore.DisabledStore{}, now: utcNow}, nil
+		return &Manager{
+			cfg:   cfg,
+			store: objectstore.DisabledStore{},
+			now:   utcNow,
+		}, nil
 	}
 	if store == nil {
 		return nil, fmt.Errorf("artifact object store is required when artifacts are enabled")
@@ -37,7 +41,12 @@ func NewManager(cfg config.ArtifactStorageConfig, store objectstore.Store) (*Man
 	if cfg.MaxBytes > 0 && cfg.InlineMaxBytes > cfg.MaxBytes {
 		return nil, fmt.Errorf("artifact inline max bytes must not exceed artifact max bytes")
 	}
-	return &Manager{cfg: cfg, store: store, now: utcNow}, nil
+
+	return &Manager{
+		cfg:   cfg,
+		store: store,
+		now:   utcNow,
+	}, nil
 }
 
 func NewManagerFromConfig(cfg config.ArtifactStorageConfig) (*Manager, error) {
@@ -45,6 +54,7 @@ func NewManagerFromConfig(cfg config.ArtifactStorageConfig) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return NewManager(cfg, store)
 }
 
@@ -170,6 +180,7 @@ func ArtifactKey(prefix string, runID string, attemptID string, kind storage.Art
 		return "", fmt.Errorf("attempt id is required")
 	}
 	key := path.Join(strings.Trim(prefix, "/"), "runs", runID, "attempts", attemptID, string(kind)+".txt")
+
 	return objectstore.NormalizeKey(key)
 }
 

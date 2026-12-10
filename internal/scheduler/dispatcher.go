@@ -119,6 +119,7 @@ func NewDispatcher(cfg config.SchedulerConfig, handler JobHandler, metrics *obse
 	}
 	dispatcher.observeQueue()
 	dispatcher.observeSlots()
+
 	return dispatcher, nil
 }
 
@@ -136,6 +137,7 @@ func (d *Dispatcher) Start(ctx context.Context) error {
 		go d.workerLoop(i)
 	}
 	d.logger.Info(ctx, "scheduler dispatcher started", "workers", d.workerCount, "queue_capacity", d.queue.Cap())
+
 	return nil
 }
 
@@ -143,6 +145,7 @@ func (d *Dispatcher) Stop(ctx context.Context) error {
 	d.startedMu.Lock()
 	if !d.started {
 		d.startedMu.Unlock()
+
 		return nil
 	}
 	d.started = false
@@ -163,6 +166,7 @@ func (d *Dispatcher) Stop(ctx context.Context) error {
 		return ctx.Err()
 	case <-done:
 		d.logger.Info(ctx, "scheduler dispatcher stopped")
+
 		return nil
 	}
 }
@@ -176,20 +180,31 @@ func (d *Dispatcher) Submit(ctx context.Context, job Job) (JobReceipt, error) {
 	}
 	if err := d.admission.Check(job); err != nil {
 		d.metrics.IncRejected(errorKey(err))
+
 		return JobReceipt{}, err
 	}
 
 	resultCh := make(chan JobResult, 1)
-	item := queuedJob{job: job, resultCh: resultCh, ctx: ctx}
+	item := queuedJob{
+		job:      job,
+		resultCh: resultCh,
+		ctx:      ctx,
+	}
 	if err := d.queue.Enqueue(ctx, item, d.queuePolicy.EnqueueTimeout); err != nil {
 		d.metrics.IncRejected(errorKey(err))
 		d.observeQueue()
+
 		return JobReceipt{}, err
 	}
 
 	d.metrics.IncSubmitted(job.LanguageID)
 	d.observeQueue()
-	return JobReceipt{JobID: job.ID, AttemptID: job.AttemptID, Result: resultCh}, nil
+
+	return JobReceipt{
+		JobID:     job.ID,
+		AttemptID: job.AttemptID,
+		Result:    resultCh,
+	}, nil
 }
 
 func (d *Dispatcher) DispatchAndWait(ctx context.Context, job Job) (JobResult, error) {
@@ -243,7 +258,13 @@ func (d *Dispatcher) runQueuedJob(workerIndex int, item queuedJob) {
 	defer stopShutdown()
 	defer cancelExecution()
 	if err := executionCtx.Err(); err != nil {
-		d.finish(item, JobResult{JobID: job.ID, AttemptID: job.AttemptID, Status: "canceled", Error: err})
+		d.finish(item, JobResult{
+			JobID:     job.ID,
+			AttemptID: job.AttemptID,
+			Status:    "canceled",
+			Error:     err,
+		})
+
 		return
 	}
 	acquireCtx, cancelAcquire := context.WithCancel(executionCtx)
@@ -259,6 +280,7 @@ func (d *Dispatcher) runQueuedJob(workerIndex int, item queuedJob) {
 			QueueTime: queueTime,
 			Error:     err,
 		})
+
 		return
 	}
 	defer func() {
@@ -284,11 +306,17 @@ func (d *Dispatcher) runQueuedJob(workerIndex int, item queuedJob) {
 	handlerResultCh := make(chan handlerResult, 1)
 	go func() {
 		if err := jobCtx.Err(); err != nil {
-			handlerResultCh <- handlerResult{err: err}
+			handlerResultCh <- handlerResult{
+				err: err,
+			}
+
 			return
 		}
 		output, err := d.handler.HandleJob(jobCtx, job)
-		handlerResultCh <- handlerResult{output: output, err: err}
+		handlerResultCh <- handlerResult{
+			output: output,
+			err:    err,
+		}
 	}()
 
 	var output any
@@ -340,6 +368,7 @@ func (d *Dispatcher) ensureStarted() error {
 	if !d.started {
 		return ErrDispatcherNotStarted
 	}
+
 	return nil
 }
 

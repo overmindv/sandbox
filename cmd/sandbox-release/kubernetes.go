@@ -55,6 +55,7 @@ func (r releaseSpec) render(phase string, read readSource) ([]object, error) {
 		"metadata": r.metadata("sandbox-languages-" + r.id), "immutable": true,
 		"data": object{"languages.yaml": string(pinned)},
 	}
+
 	return append(result, config, r.ingressPolicy(), r.egressPolicy()), nil
 }
 
@@ -69,7 +70,10 @@ func (r releaseSpec) pinRuntime(role string, objects []object) error {
 			return fmt.Errorf("unexpected %s metadata", role)
 		}
 		meta["name"] = name
-		addLabels(meta, object{appNameLabel: name, releaseLabel: r.id})
+		addLabels(meta, object{
+			appNameLabel: name,
+			releaseLabel: r.id,
+		})
 	}
 	// Keep released pods out of the original, unversioned Service selectors.
 	service := mapAt(objects[0], "spec")
@@ -80,7 +84,11 @@ func (r releaseSpec) pinRuntime(role string, objects []object) error {
 	if service == nil || selector == nil || template == nil || container == nil {
 		return fmt.Errorf("incomplete %s template", role)
 	}
-	labels := object{appNameLabel: name, componentLabel: "sandbox-runtime", releaseLabel: r.id}
+	labels := object{
+		appNameLabel:   name,
+		componentLabel: "sandbox-runtime",
+		releaseLabel:   r.id,
+	}
 	service["selector"] = labels
 	selector["matchLabels"] = labels
 	addLabels(template, labels)
@@ -93,6 +101,7 @@ func (r releaseSpec) pinRuntime(role string, objects []object) error {
 		}
 	}
 	container["image"] = r.runtime
+
 	return nil
 }
 
@@ -114,7 +123,9 @@ func (r releaseSpec) renderWorker(read readSource) ([]object, error) {
 		return nil, errors.New("incomplete worker template")
 	}
 	delete(deployment, "replicas")
-	addLabels(meta, object{releaseLabel: r.id})
+	addLabels(meta, object{
+		releaseLabel: r.id,
+	})
 	container["image"] = r.worker
 	node["kubernetes.io/arch"] = "amd64"
 	pod["terminationGracePeriodSeconds"] = 165
@@ -132,11 +143,14 @@ func (r releaseSpec) renderWorker(read readSource) ([]object, error) {
 		"name": "release-languages", "mountPath": "/app/configs/languages.yaml",
 		"subPath": "languages.yaml", "readOnly": true,
 	})
+
 	return objects, nil
 }
 
 func (r releaseSpec) metadata(name string) object {
-	return object{"name": name, "namespace": namespace, "labels": object{releaseLabel: r.id}}
+	return object{"name": name, "namespace": namespace, "labels": object{
+		releaseLabel: r.id,
+	}}
 }
 
 func (r releaseSpec) ingressPolicy() object {
@@ -165,7 +179,10 @@ func (r releaseSpec) egressPolicy() object {
 }
 
 func selector(component, release string) object {
-	return object{"matchLabels": object{componentLabel: component, releaseLabel: release}}
+	return object{"matchLabels": object{
+		componentLabel: component,
+		releaseLabel:   release,
+	}}
 }
 
 func runtimePort() []object {
@@ -200,6 +217,7 @@ func mapAt(item object, path ...string) object {
 	for _, key := range path {
 		item, _ = item[key].(object)
 	}
+
 	return item
 }
 
@@ -223,5 +241,6 @@ func singleContainer(pod object, name string) object {
 	if container["name"] != name {
 		return nil
 	}
+
 	return container
 }

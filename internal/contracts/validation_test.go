@@ -17,7 +17,10 @@ func TestValidateRunRequestAcceptsValidInlinePython(t *testing.T) {
 
 func TestValidateRunRequestAcceptsValidInlineGo(t *testing.T) {
 	req := validRunRequest()
-	req.Language = LanguageSpec{ID: "go", Version: "1.26"}
+	req.Language = LanguageSpec{
+		ID:      "go",
+		Version: "1.26",
+	}
 	req.Code = CodeSpec{
 		Entrypoint: "solution.go",
 		Files: []SourceFile{
@@ -60,7 +63,9 @@ func TestValidateRunRequestAcceptsExecutionModeWithoutTests(t *testing.T) {
 func TestValidateRunRequestRejectsExecutionModeWithoutInputs(t *testing.T) {
 	req := validRunRequest()
 	req.Tests = TestSpec{}
-	req.Execution = &ExecutionSpec{Mode: ExecutionMode}
+	req.Execution = &ExecutionSpec{
+		Mode: ExecutionMode,
+	}
 
 	if err := ValidateRunRequest(req); err == nil {
 		t.Error("expected execution request without inputs to be rejected")
@@ -79,12 +84,30 @@ func TestValidateRunRequestRejectsUnsafePaths(t *testing.T) {
 		name string
 		path string
 	}{
-		{name: "parent segment", path: "../solution.py"},
-		{name: "absolute path", path: "/workspace/solution.py"},
-		{name: "windows drive", path: "C:/tmp/solution.py"},
-		{name: "backslash", path: `dir\solution.py`},
-		{name: "empty segment", path: "dir//solution.py"},
-		{name: "shell metacharacter", path: "solution.py;rm"},
+		{
+			name: "parent segment",
+			path: "../solution.py",
+		},
+		{
+			name: "absolute path",
+			path: "/workspace/solution.py",
+		},
+		{
+			name: "windows drive",
+			path: "C:/tmp/solution.py",
+		},
+		{
+			name: "backslash",
+			path: `dir\solution.py`,
+		},
+		{
+			name: "empty segment",
+			path: "dir//solution.py",
+		},
+		{
+			name: "shell metacharacter",
+			path: "solution.py;rm",
+		},
 	}
 
 	for _, tt := range tests {
@@ -240,7 +263,12 @@ func TestExecutionEnvelopeRejectsUnknownModeAndInvalidContext(t *testing.T) {
 		name   string
 		mutate func(*RunRequest)
 	}{
-		{"unknown execution", func(r *RunRequest) { r.Execution = &ExecutionSpec{Mode: "unknown", Inputs: []string{"hello"}} }},
+		{"unknown execution", func(r *RunRequest) {
+			r.Execution = &ExecutionSpec{
+				Mode:   "unknown",
+				Inputs: []string{"hello"},
+			}
+		}},
 		{"invalid task version", func(r *RunRequest) {
 			r.Metadata = map[string]any{"result_context_version": "1", "task_version_id": "not-uuid"}
 		}},

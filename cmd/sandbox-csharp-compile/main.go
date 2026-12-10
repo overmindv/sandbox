@@ -60,6 +60,7 @@ func compile(sources []string, diagnostics io.Writer) int {
 		if errors.As(err, &exit) && exit.ExitCode() == 1 {
 			return dotnetjob.CompileError
 		}
+
 		return 2
 	}
 	info, err := os.Lstat(output)
@@ -72,5 +73,6 @@ func compile(sources []string, diagnostics io.Writer) int {
 	if err := os.Rename(output, dotnetjob.AssemblyName); err != nil {
 		return 2
 	}
+
 	return 0
 }

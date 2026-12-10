@@ -20,11 +20,13 @@ func TestObjectStorageProviderResolvesSuite(t *testing.T) {
 	payload, err := json.Marshal(suite)
 	if err != nil {
 		t.Errorf("marshal suite: %v", err)
+
 		return
 	}
 	key, err := SuiteKey("sandbox-tests", suite.SuiteID, suite.Version)
 	if err != nil {
 		t.Errorf("build suite key: %v", err)
+
 		return
 	}
 	if _, err := store.Put(context.Background(), objectstore.Object{
@@ -34,6 +36,7 @@ func TestObjectStorageProviderResolvesSuite(t *testing.T) {
 		Content:     payload,
 	}); err != nil {
 		t.Errorf("put suite: %v", err)
+
 		return
 	}
 
@@ -53,6 +56,7 @@ func TestObjectStorageProviderResolvesSuite(t *testing.T) {
 	resolved, err := provider.Resolve(context.Background(), req)
 	if err != nil {
 		t.Errorf("resolve suite: %v", err)
+
 		return
 	}
 	if resolved.Tests.Source != contracts.TestSourceInline {
@@ -66,6 +70,7 @@ func TestObjectStorageProviderResolvesSuite(t *testing.T) {
 	}
 	if len(resolved.Tests.Files) != 1 {
 		t.Errorf("expected one resolved file, got %d", len(resolved.Tests.Files))
+
 		return
 	}
 	if resolved.Tests.Files[0].Path != "test_solution.py" {
@@ -77,6 +82,7 @@ func TestObjectStorageProviderResolvesSuite(t *testing.T) {
 	var sourceErr SourceError
 	if !errors.As(err, &sourceErr) {
 		t.Errorf("expected cached checksum SourceError, got %v", err)
+
 		return
 	}
 	if sourceErr.Retryable {
@@ -89,7 +95,9 @@ func TestObjectStorageProviderResolvesSuite(t *testing.T) {
 
 func TestObjectStorageProviderUsesCachePolicy(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
+		store := &countingStore{
+			inner: objectstore.NewMemoryStore("tests"),
+		}
 		suite := validSuite()
 		payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
 		if !ok {
@@ -119,10 +127,12 @@ func TestObjectStorageProviderUsesCachePolicy(t *testing.T) {
 
 		if _, err := provider.Resolve(context.Background(), req); err != nil {
 			t.Errorf("first resolve: %v", err)
+
 			return
 		}
 		if _, err := provider.Resolve(context.Background(), req); err != nil {
 			t.Errorf("second resolve: %v", err)
+
 			return
 		}
 		if store.getCalls != 1 {
@@ -133,7 +143,9 @@ func TestObjectStorageProviderUsesCachePolicy(t *testing.T) {
 
 func TestObjectStorageProviderRefreshesExpiredCache(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
+		store := &countingStore{
+			inner: objectstore.NewMemoryStore("tests"),
+		}
 		suite := validSuite()
 		payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
 		if !ok {
@@ -156,11 +168,13 @@ func TestObjectStorageProviderRefreshesExpiredCache(t *testing.T) {
 
 		if _, err := provider.Resolve(context.Background(), req); err != nil {
 			t.Errorf("first resolve: %v", err)
+
 			return
 		}
 		time.Sleep(2 * time.Second)
 		if _, err := provider.Resolve(context.Background(), req); err != nil {
 			t.Errorf("resolve after cache expiry: %v", err)
+
 			return
 		}
 		if store.getCalls != 2 {
@@ -175,15 +189,22 @@ func TestObjectStorageProviderRejectsChecksumMismatch(t *testing.T) {
 	payload, err := json.Marshal(suite)
 	if err != nil {
 		t.Errorf("marshal suite: %v", err)
+
 		return
 	}
 	key, err := SuiteKey("sandbox-tests", suite.SuiteID, suite.Version)
 	if err != nil {
 		t.Errorf("build suite key: %v", err)
+
 		return
 	}
-	if _, err := store.Put(context.Background(), objectstore.Object{Bucket: "tests", Key: key, Content: payload}); err != nil {
+	if _, err := store.Put(context.Background(), objectstore.Object{
+		Bucket:  "tests",
+		Key:     key,
+		Content: payload,
+	}); err != nil {
 		t.Errorf("put suite: %v", err)
+
 		return
 	}
 
@@ -203,6 +224,7 @@ func TestObjectStorageProviderRejectsChecksumMismatch(t *testing.T) {
 	var sourceErr SourceError
 	if !errors.As(err, &sourceErr) {
 		t.Errorf("expected SourceError, got %v", err)
+
 		return
 	}
 	if sourceErr.Retryable {
@@ -237,6 +259,7 @@ func TestObjectStorageProviderRejectsOversizedManifest(t *testing.T) {
 	var sourceErr SourceError
 	if !errors.As(err, &sourceErr) {
 		t.Errorf("expected SourceError, got %v", err)
+
 		return
 	}
 	if sourceErr.Reason != "test_suite_too_large" {
@@ -272,6 +295,7 @@ func TestObjectStorageProviderRejectsFileChecksumMismatch(t *testing.T) {
 	var sourceErr SourceError
 	if !errors.As(err, &sourceErr) {
 		t.Errorf("expected SourceError, got %v", err)
+
 		return
 	}
 	if sourceErr.Reason != "invalid_test_suite" {
@@ -310,6 +334,7 @@ func TestObjectStorageProviderRejectsSuiteVersionMismatch(t *testing.T) {
 	var sourceErr SourceError
 	if !errors.As(err, &sourceErr) {
 		t.Errorf("expected SourceError, got %v", err)
+
 		return
 	}
 	if sourceErr.Reason != "test_suite_version_mismatch" {
@@ -322,10 +347,13 @@ func TestValidateSuiteWithOptionsRejectsOversizedDecodedBundle(t *testing.T) {
 	content, err := base64.StdEncoding.DecodeString(suite.Files[0].ContentB64)
 	if err != nil {
 		t.Errorf("decode fixture: %v", err)
+
 		return
 	}
 
-	err = ValidateSuiteWithOptions(suite, SuiteValidationOptions{MaxDecodedBytes: len(content) - 1})
+	err = ValidateSuiteWithOptions(suite, SuiteValidationOptions{
+		MaxDecodedBytes: len(content) - 1,
+	})
 	if !errors.Is(err, ErrInvalidSuite) {
 		t.Errorf("expected invalid suite for oversized decoded bundle, got %v", err)
 	}
@@ -338,6 +366,7 @@ func TestSuiteKeyUsesLatestAndRejectsUnsafeSegments(t *testing.T) {
 	key, err := SuiteKey("sandbox-tests/", "suite-1", "")
 	if err != nil {
 		t.Errorf("build latest suite key: %v", err)
+
 		return
 	}
 	if key != "sandbox-tests/test-suites/suite-1/latest.json" {
@@ -356,6 +385,7 @@ func TestResolverRejectsObjectStorageWhenDisabled(t *testing.T) {
 	provider, err := NewProviderFromConfig(config.TestsConfig{})
 	if err != nil {
 		t.Errorf("create provider: %v", err)
+
 		return
 	}
 
@@ -363,6 +393,7 @@ func TestResolverRejectsObjectStorageWhenDisabled(t *testing.T) {
 	var sourceErr SourceError
 	if !errors.As(err, &sourceErr) {
 		t.Errorf("expected SourceError, got %v", err)
+
 		return
 	}
 	if sourceErr.Retryable {
@@ -385,6 +416,7 @@ func (s *countingStore) Put(ctx context.Context, object objectstore.Object) (obj
 
 func (s *countingStore) Get(ctx context.Context, bucket string, key string) ([]byte, error) {
 	s.getCalls++
+
 	return s.inner.Get(ctx, bucket, key)
 }
 
@@ -397,11 +429,13 @@ func putSuitePayload(t testing.TB, store objectstore.Store, bucket string, prefi
 	payload, err := json.Marshal(suite)
 	if err != nil {
 		t.Errorf("marshal suite: %v", err)
+
 		return nil, false
 	}
 	key, err := SuiteKey(prefix, suite.SuiteID, version)
 	if err != nil {
 		t.Errorf("build suite key: %v", err)
+
 		return nil, false
 	}
 	if _, err := store.Put(context.Background(), objectstore.Object{
@@ -411,13 +445,16 @@ func putSuitePayload(t testing.TB, store objectstore.Store, bucket string, prefi
 		Content:     payload,
 	}); err != nil {
 		t.Errorf("put suite: %v", err)
+
 		return nil, false
 	}
+
 	return payload, true
 }
 
 func validSuite() Suite {
 	content := []byte("from solution import add\n\ndef test_add():\n    assert add(1, 2) == 3\n")
+
 	return Suite{
 		SchemaVersion: SuiteSchemaVersion,
 		SuiteID:       "suite-1",

@@ -20,18 +20,33 @@ const (
 )
 
 type Adapter struct {
-	name, label, compiler, archive, stdlib string
-	mainClass                              func(string) (string, bool)
+	name      string
+	label     string
+	compiler  string
+	archive   string
+	stdlib    string
+	mainClass func(string) (string, bool)
 }
 
 func Java() Adapter {
-	return Adapter{name: JavaName, label: "Java", compiler: javaclass.CompilerPath,
-		archive: javaclass.ArchiveName, mainClass: javaclass.MainClass}
+	return Adapter{
+		name:      JavaName,
+		label:     "Java",
+		compiler:  javaclass.CompilerPath,
+		archive:   javaclass.ArchiveName,
+		mainClass: javaclass.MainClass,
+	}
 }
 
 func Kotlin() Adapter {
-	return Adapter{name: KotlinName, label: "Kotlin", compiler: javaclass.KotlinCompilerPath,
-		archive: javaclass.KotlinArchiveName, stdlib: javaclass.KotlinStdlibPath, mainClass: javaclass.KotlinMainClass}
+	return Adapter{
+		name:      KotlinName,
+		label:     "Kotlin",
+		compiler:  javaclass.KotlinCompilerPath,
+		archive:   javaclass.KotlinArchiveName,
+		stdlib:    javaclass.KotlinStdlibPath,
+		mainClass: javaclass.KotlinMainClass,
+	}
 }
 
 func Lookup(name string) (Adapter, bool) {
@@ -97,6 +112,7 @@ func (a Adapter) BuildCommand(_ context.Context, req contracts.RunRequest, resol
 	command.WorkingDir = resolved.Version.Execution.WorkingDir
 	command.Argv = a.runArgv(main, command.RuntimeLimits.MemoryBytes)
 	command.CompileArgv = compile
+
 	return command, nil
 }
 
@@ -107,6 +123,7 @@ func (a Adapter) runArgv(main string, memory int64) []string {
 	if a.stdlib != "" {
 		classpath = a.stdlib + ":" + classpath
 	}
+
 	return []string{
 		"/usr/bin/java", "-Xms8m", "-Xmx" + heap, "-Xss512k",
 		"-XX:+UseSerialGC", "-XX:ActiveProcessorCount=1", "-XX:-UseContainerSupport",

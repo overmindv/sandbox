@@ -40,11 +40,13 @@ func JSPath(source string) (string, bool) {
 	if !validPath(source, ".ts") {
 		return "", false
 	}
+
 	return strings.TrimSuffix(source, ".ts") + ".js", true
 }
 
 func validPath(name, suffix string) bool {
 	stem, ok := strings.CutSuffix(name, suffix)
+
 	return ok && len(name) <= 100 && pathStem.MatchString(stem)
 }
 
@@ -78,10 +80,16 @@ func WriteBundle(dst io.Writer, contents fs.FS) error {
 		if !utf8.Valid(body) {
 			return ErrBundle
 		}
-		if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(body)), Format: tar.FormatUSTAR}); err != nil {
+		if err := w.WriteHeader(&tar.Header{
+			Name:   name,
+			Mode:   0o600,
+			Size:   int64(len(body)),
+			Format: tar.FormatUSTAR,
+		}); err != nil {
 			return err
 		}
 		_, err = w.Write(body)
+
 		return err
 	})
 	if err != nil {
@@ -90,6 +98,7 @@ func WriteBundle(dst io.Writer, contents fs.FS) error {
 	if count == 0 {
 		return ErrBundle
 	}
+
 	return w.Close()
 }
 
@@ -121,10 +130,14 @@ func ReadBundle(data []byte, entry string) ([]File, error) {
 		if !utf8.Valid(raw) {
 			return nil, ErrBundle
 		}
-		files = append(files, File{Path: h.Name, Content: raw})
+		files = append(files, File{
+			Path:    h.Name,
+			Content: raw,
+		})
 	}
 	if _, found := names[entry]; !found || input.Len() != 0 {
 		return nil, ErrBundle
 	}
+
 	return files, nil
 }

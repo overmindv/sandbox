@@ -29,6 +29,7 @@ func (e SourceError) Error() string {
 	if e.Err == nil {
 		return e.Reason
 	}
+
 	return fmt.Sprintf("%s: %v", e.Reason, e.Err)
 }
 
@@ -91,6 +92,7 @@ func (r Resolver) Resolve(ctx context.Context, req contracts.RunRequest) (contra
 		if req.Execution.Suite != nil {
 			return r.objectStorage.ResolveInputs(ctx, req)
 		}
+
 		return req, nil
 	}
 	switch req.Tests.Source {
@@ -104,6 +106,7 @@ func (r Resolver) Resolve(ctx context.Context, req contracts.RunRequest) (contra
 				Err:       ErrObjectStorageTestsDisabled,
 			}
 		}
+
 		return r.objectStorage.Resolve(ctx, req)
 	default:
 		return contracts.RunRequest{}, SourceError{

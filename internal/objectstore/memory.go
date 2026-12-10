@@ -48,6 +48,7 @@ func (s *MemoryStore) Put(ctx context.Context, object Object) (StoredObject, err
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.objects[objectMapKey(bucket, key)] = cloned
+
 	return StoredObject{
 		Provider:    s.Provider(),
 		Bucket:      bucket,
@@ -77,6 +78,7 @@ func (s *MemoryStore) Get(ctx context.Context, bucket string, key string) ([]byt
 	if !ok {
 		return nil, fmt.Errorf("object %q not found", normalizedKey)
 	}
+
 	return append([]byte(nil), object.Content...), nil
 }
 
@@ -96,5 +98,6 @@ func cloneMetadata(source map[string]string) map[string]string {
 	for key, value := range source {
 		target[key] = value
 	}
+
 	return target
 }

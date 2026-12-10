@@ -157,6 +157,7 @@ func manifestFixture(worker, runtime string) publishedManifest {
 		"sandbox": input.Plan.Registry + "/sandbox@sha256:" + strings.Repeat(worker, 64),
 		"gojudge": input.Plan.Registry + "/gojudge@sha256:" + strings.Repeat(runtime, 64),
 	}
+
 	return input
 }
 
@@ -166,6 +167,7 @@ func encodeFixture(t *testing.T, manifest publishedManifest) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return string(data)
 }
 
@@ -175,5 +177,6 @@ func releaseFixture(t *testing.T, worker, runtime string) releaseSpec {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return spec
 }

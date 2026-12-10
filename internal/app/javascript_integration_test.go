@@ -42,8 +42,11 @@ func TestKafkaWorkerExecutesJavaScript(t *testing.T) {
 	cfg.Kafka.GroupID = id
 	cfg.Kafka.Consumer.AutoOffsetReset = "earliest"
 	cfg.Kafka.Topics = config.KafkaTopics{
-		Requests: id + ".requests", Retry: id + ".retry", Events: id + ".events",
-		Results: id + ".results", DeadLetter: id + ".deadletter",
+		Requests:   id + ".requests",
+		Retry:      id + ".retry",
+		Events:     id + ".events",
+		Results:    id + ".results",
+		DeadLetter: id + ".deadletter",
 	}
 	cfg.Executor.Type = "gojudge"
 	cfg.Executor.GoJudge.BaseURL = judge.String()
@@ -66,25 +69,41 @@ func TestKafkaWorkerExecutesJavaScript(t *testing.T) {
 	if err := worker.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	input := &kafkago.Writer{Addr: kafkago.TCP(broker), RequiredAcks: kafkago.RequireAll}
-	output := kafkago.NewReader(kafkago.ReaderConfig{Brokers: []string{broker}, Topic: cfg.Kafka.Topics.Results})
+	input := &kafkago.Writer{
+		Addr:         kafkago.TCP(broker),
+		RequiredAcks: kafkago.RequireAll,
+	}
+	output := kafkago.NewReader(kafkago.ReaderConfig{
+		Brokers: []string{broker},
+		Topic:   cfg.Kafka.Topics.Results,
+	})
 	defer closeKafkaFixture(t, input, output)
 
 	req := validPipelineExecutionRunRequest()
 	req.SubmissionID = storage.StableUUID(id, "submission")
 	req.AttemptID = storage.StableUUID(id, "attempt")
-	req.Language = contracts.LanguageSpec{ID: "javascript", Version: "24"}
+	req.Language = contracts.LanguageSpec{
+		ID:      "javascript",
+		Version: "24",
+	}
 	req.Code = contracts.CodeSpec{
 		Entrypoint: "solution.mjs",
-		Files: []contracts.SourceFile{{Path: "solution.mjs", ContentB64: base64.StdEncoding.EncodeToString([]byte(
-			"import {readFileSync} from 'node:fs';\nconsole.log(process.version, Number(readFileSync(0, 'utf8')) + 1);\n",
-		))}},
+		Files: []contracts.SourceFile{{
+			Path: "solution.mjs",
+			ContentB64: base64.StdEncoding.EncodeToString([]byte(
+				"import {readFileSync} from 'node:fs';\nconsole.log(process.version, Number(readFileSync(0, 'utf8')) + 1);\n",
+			)),
+		}},
 	}
 	value, err := kafka.EncodeRunRequest(req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := input.WriteMessages(ctx, kafkago.Message{Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: value}); err != nil {
+	if err := input.WriteMessages(ctx, kafkago.Message{
+		Topic: cfg.Kafka.Topics.Requests,
+		Key:   []byte(req.SubmissionID),
+		Value: value,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := worker.ProcessOnce(ctx); err != nil {

@@ -53,7 +53,11 @@ func readRelease(input io.Reader) (releaseSpec, error) {
 		return releaseSpec{}, fmt.Errorf("decode release manifest: %w", err)
 	}
 	registry := manifest.Plan.Registry
-	spec := releaseSpec{source: manifest.Plan.Sources["sandbox"], worker: manifest.Images["sandbox"], runtime: manifest.Images["gojudge"]}
+	spec := releaseSpec{
+		source:  manifest.Plan.Sources["sandbox"],
+		worker:  manifest.Images["sandbox"],
+		runtime: manifest.Images["gojudge"],
+	}
 	if manifest.Plan.Platform != "linux/amd64" || !sourcePattern.MatchString(spec.source) || !registryPattern.MatchString(registry) {
 		return releaseSpec{}, errors.New("expected linux/amd64, a full Sandbox commit, and a release registry")
 	}
@@ -65,6 +69,7 @@ func readRelease(input io.Reader) (releaseSpec, error) {
 	}
 	sum := sha256.Sum256([]byte(spec.source + "\n" + spec.worker + "\n" + spec.runtime))
 	spec.id = "r" + hex.EncodeToString(sum[:8])
+
 	return spec, nil
 }
 
@@ -94,5 +99,6 @@ func (r releaseSpec) pinnedLanguages(data []byte) ([]byte, error) {
 	if !found["python"] || !found["go"] {
 		return nil, errors.New("release requires runtimes for Python and Go")
 	}
+
 	return yaml.Marshal(manifest)
 }

@@ -14,7 +14,10 @@ func TestPostgresAttemptRequestHash(t *testing.T) {
 	t.Parallel()
 	checkAttemptRequestHash(t, func(t *testing.T) storage.RunStore {
 		fixture := testutil.Postgres(t)
-		store, err := storage.NewPostgresRunStore(t.Context(), config.PostgresStore{DSN: fixture.DSN, MaxOpenConnections: 4})
+		store, err := storage.NewPostgresRunStore(t.Context(), config.PostgresStore{
+			DSN:                fixture.DSN,
+			MaxOpenConnections: 4,
+		})
 		if err != nil {
 			t.Fatal("open hash contract store:", err)
 		}
