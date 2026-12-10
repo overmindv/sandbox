@@ -25,6 +25,7 @@ func (e UnsupportedLanguageError) Error() string {
 	if e.Reason == "" {
 		return fmt.Sprintf("%s: %s@%s", ErrUnsupportedLanguage, e.LanguageID, e.Version)
 	}
+
 	return fmt.Sprintf("%s: %s@%s: %s", ErrUnsupportedLanguage, e.LanguageID, e.Version, e.Reason)
 }
 
@@ -48,5 +49,6 @@ func (r ResolvedLanguage) SupportsTestMode(mode contracts.TestMode) bool {
 			return true
 		}
 	}
+
 	return false
 }

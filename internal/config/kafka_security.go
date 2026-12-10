@@ -53,6 +53,7 @@ func (c KafkaSecurityConfig) Validate() error {
 	default:
 		return errors.New("kafka security protocol must be PLAINTEXT, SSL or SASL_SSL")
 	}
+
 	return nil
 }
 
@@ -67,6 +68,7 @@ func (c KafkaSecurityConfig) validateEnvironment(environment string) error {
 		if protocol := c.SecurityProtocol(); protocol == "" || protocol == KafkaPlaintext {
 			return errors.New("kafka requires SSL or SASL_SSL outside local, dev or test")
 		}
+
 		return nil
 	}
 }

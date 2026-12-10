@@ -12,5 +12,6 @@ func (InlineProvider) Resolve(ctx context.Context, req contracts.RunRequest) (co
 	if err := ctx.Err(); err != nil {
 		return contracts.RunRequest{}, err
 	}
+
 	return req, nil
 }

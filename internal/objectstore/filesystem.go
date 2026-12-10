@@ -27,6 +27,7 @@ func NewFilesystemStore(cfg FilesystemConfig) (*FilesystemStore, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	return &FilesystemStore{
 		rootDir: absoluteRoot,
 		bucket:  normalizeBucket(cfg.Bucket),
@@ -67,18 +68,22 @@ func (s *FilesystemStore) Put(ctx context.Context, object Object) (StoredObject,
 	closeErr := temp.Close()
 	if writeErr != nil {
 		_ = os.Remove(tempName)
+
 		return StoredObject{}, writeErr
 	}
 	if closeErr != nil {
 		_ = os.Remove(tempName)
+
 		return StoredObject{}, closeErr
 	}
 	if err := os.Rename(tempName, fullPath); err != nil {
 		_ = os.Remove(tempName)
+
 		return StoredObject{}, err
 	}
 
 	contentType := NormalizeContentType(object.ContentType)
+
 	return StoredObject{
 		Provider:    s.Provider(),
 		Bucket:      bucket,
@@ -105,6 +110,7 @@ func (s *FilesystemStore) Get(ctx context.Context, bucket string, key string) ([
 	if err != nil {
 		return nil, err
 	}
+
 	return os.ReadFile(fullPath)
 }
 
@@ -131,5 +137,6 @@ func (s *FilesystemStore) fullPath(bucket string, key string) (string, error) {
 	if fullPath != s.rootDir && !strings.HasPrefix(fullPath, rootWithSeparator) {
 		return "", fmt.Errorf("%w: path escapes object store root", ErrInvalidKey)
 	}
+
 	return fullPath, nil
 }

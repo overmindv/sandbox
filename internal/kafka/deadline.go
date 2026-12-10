@@ -21,9 +21,14 @@ func attemptDeadline(req contracts.RunRequest) (time.Time, error) {
 	if err != nil || deadline.IsZero() || !deadline.After(req.CreatedAt) {
 		return time.Time{}, errors.New("invalid attempt deadline")
 	}
+
 	return deadline, nil
 }
 
 func deadlineDecision() RetryDecision {
-	return RetryDecision{Class: ErrorClassInfra, Reason: "attempt_deadline_exceeded", Message: "attempt deadline exceeded"}
+	return RetryDecision{
+		Class:   ErrorClassInfra,
+		Reason:  "attempt_deadline_exceeded",
+		Message: "attempt deadline exceeded",
+	}
 }

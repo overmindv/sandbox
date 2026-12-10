@@ -36,6 +36,7 @@ func (e *Executor) executeCompiledNative(ctx context.Context, adapter native.Ada
 	if limit := command.RuntimeLimits.WorkspaceBytes; limit > 0 && int64(len(binary)) > limit {
 		result := withGoJudgeError(execution.ExecutionResult{}, contracts.StatusOutputLimitExceeded,
 			adapter.Name()+"_artifact_too_large", adapter.Label()+" executable exceeds the workspace limit", false)
+
 		return result, nil
 	}
 
@@ -47,15 +48,22 @@ func (e *Executor) buildNative(ctx context.Context, adapter native.Adapter, id s
 		Argv:        argv,
 		Environment: map[string]string{"LC_ALL": "C"},
 		RuntimeLimits: execution.RuntimeLimits{
-			CPUms: 8000, WallMS: int(nativeCompileWall / time.Millisecond), MemoryBytes: 512 << 20,
-			PIDs: 32, StdoutBytes: 32768, StderrBytes: 32768,
+			CPUms:       8000,
+			WallMS:      int(nativeCompileWall / time.Millisecond),
+			MemoryBytes: 512 << 20,
+			PIDs:        32,
+			StdoutBytes: 32768,
+			StderrBytes: 32768,
 		},
 	}
 	cmd := baseCommand(build, input, nil, maxArtifactBytes, "")
 	cmd.CopyOutCached = []string{optionalCopyOut(adapter.ArtifactName())}
 	compiler, closeCompiler := e.compiler.fileSession()
 	defer closeCompiler()
-	res, err := compiler.Run(ctx, Request{RequestID: id, Cmd: []Command{cmd}})
+	res, err := compiler.Run(ctx, Request{
+		RequestID: id,
+		Cmd:       []Command{cmd},
+	})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -67,6 +75,7 @@ func (e *Executor) buildNative(ctx context.Context, adapter native.Adapter, id s
 	switch res[0].Status {
 	case StatusAccepted:
 		binary, err := compiler.getArtifact(ctx, artifactID)
+
 		return binary, nil, err
 	case StatusFileError, StatusInternalError:
 		return nil, nil, fmt.Errorf("%w: %s compiler could not run", ErrInfrastructure, adapter.Label())
@@ -75,6 +84,7 @@ func (e *Executor) buildNative(ctx context.Context, adapter native.Adapter, id s
 		if res[0].Status == StatusNonzeroExitStatus {
 			verdict = withGoJudgeError(verdict, contracts.StatusCompileError, adapter.Name()+"_compile_error", adapter.Label()+" compilation failed", false)
 		}
+
 		return nil, &verdict, nil
 	}
 }

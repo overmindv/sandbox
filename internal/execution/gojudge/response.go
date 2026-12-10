@@ -63,5 +63,6 @@ func (r *Result) UnmarshalJSON(data []byte) error {
 
 	}
 	*r = Result(value)
+
 	return nil
 }

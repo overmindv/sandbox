@@ -56,5 +56,6 @@ func registerWorkerInventory(ctx context.Context, store storage.RunStore, cfg co
 			UpdatedAt:        now,
 		})
 	}
+
 	return store.ReplaceWorkerCapabilities(ctx, cfg.App.WorkerID, capabilities)
 }

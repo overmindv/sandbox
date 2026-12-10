@@ -28,6 +28,7 @@ func GoTestArgv(base []string) []string {
 	if len(base) == 0 {
 		return []string{"/usr/local/go/bin/go", "test", "-json", "-p", "1", "./..."}
 	}
+
 	return append([]string(nil), base...)
 }
 
@@ -60,6 +61,7 @@ func ParseGoTestResult(input GoTestResultInput) execution.ExecutionResult {
 	}
 	if result.TestsFailed > 0 {
 		result.Status = contracts.StatusFailed
+
 		return result
 	}
 	if raw.ExitCode == 0 {
@@ -68,6 +70,7 @@ func ParseGoTestResult(input GoTestResultInput) execution.ExecutionResult {
 			result.TestsTotal = 1
 			result.TestsPassed = 1
 		}
+
 		return result
 	}
 
@@ -75,6 +78,7 @@ func ParseGoTestResult(input GoTestResultInput) execution.ExecutionResult {
 	if looksLikeGoCompileError(output) {
 		return withGoTestError(result, contracts.StatusCompileError, "go_compile_error", "go test failed to compile", false)
 	}
+
 	return withGoTestError(result, contracts.StatusRuntimeError, "go_test_error", "go test exited with non-zero status", false)
 }
 
@@ -135,6 +139,7 @@ func applyGoTestEvents(result *execution.ExecutionResult, output string) error {
 			}
 		}
 	}
+
 	return nil
 }
 
@@ -157,6 +162,7 @@ func goTestName(pkg string, test string) string {
 	if pkg == "" {
 		return test
 	}
+
 	return pkg + "::" + test
 }
 
@@ -164,6 +170,7 @@ func elapsedMS(elapsedSeconds float64) int {
 	if elapsedSeconds <= 0 {
 		return 0
 	}
+
 	return int(math.Ceil(elapsedSeconds * 1000))
 }
 
@@ -185,6 +192,7 @@ func looksLikeGoCompileError(output string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -195,5 +203,6 @@ func withGoTestError(result execution.ExecutionResult, status contracts.Executio
 		Message:   message,
 		Retryable: retryable,
 	}
+
 	return result
 }

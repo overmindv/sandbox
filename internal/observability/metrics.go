@@ -285,6 +285,7 @@ func (m *SchedulerMetrics) Snapshot() SchedulerMetricsSnapshot {
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+
 	return SchedulerMetricsSnapshot{
 		QueueDepth:         m.queueDepth,
 		QueueCapacity:      m.queueCapacity,
@@ -361,6 +362,7 @@ func cloneIntMap(source map[string]int) map[string]int {
 	for key, value := range source {
 		target[key] = value
 	}
+
 	return target
 }
 
@@ -369,6 +371,7 @@ func cloneDurationStatsMap(source map[string]DurationStats) map[string]DurationS
 	for key, value := range source {
 		target[key] = value
 	}
+
 	return target
 }
 
@@ -377,5 +380,6 @@ func cloneInt64Map(source map[string]int64) map[string]int64 {
 	for key, value := range source {
 		target[key] = value
 	}
+
 	return target
 }

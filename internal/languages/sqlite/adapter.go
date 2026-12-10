@@ -68,7 +68,10 @@ func (Adapter) BuildCommand(_ context.Context, req contracts.RunRequest, resolve
 	command.Entrypoint = entry
 	command.Argv = []string{"python3", "-I", "./" + harnessPath, "./" + entry, strconv.Itoa(command.RuntimeLimits.StdoutBytes)}
 	command.Files = append(command.Files, execution.ExecutionFile{
-		Path: harnessPath, Kind: execution.FileKindBuild, Content: []byte(runner),
+		Path:    harnessPath,
+		Kind:    execution.FileKindBuild,
+		Content: []byte(runner),
 	})
+
 	return command, nil
 }

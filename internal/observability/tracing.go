@@ -16,6 +16,7 @@ func NewTracer(enabled bool, logger *Logger) *Tracer {
 	if logger == nil {
 		logger = NewLogger("info", "json", nil)
 	}
+
 	return &Tracer{
 		enabled: enabled,
 		logger:  logger,
@@ -43,6 +44,7 @@ func (t *Tracer) Start(ctx context.Context, name string, attrs ...any) (context.
 	t.logger.Debug(ctx, "trace span started", startAttrs...)
 
 	var once sync.Once
+
 	return ctx, func(err error, endAttrs ...any) {
 		once.Do(func() {
 			endedAt := t.now()
@@ -56,6 +58,7 @@ func (t *Tracer) Start(ctx context.Context, name string, attrs ...any) (context.
 			if err != nil {
 				fields = append(fields, "error", err)
 				t.logger.Warn(ctx, "trace span ended", fields...)
+
 				return
 			}
 			t.logger.Info(ctx, "trace span ended", fields...)

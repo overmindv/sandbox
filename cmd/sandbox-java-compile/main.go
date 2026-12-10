@@ -50,11 +50,13 @@ func compile(args []string, stderr io.Writer) int {
 		if errors.As(err, &exit) && exit.ExitCode() == 1 {
 			return javaclass.CompileErrorExit
 		}
+
 		return 2
 	}
 	classFile := filepath.FromSlash(args[0][:len(args[0])-len(".java")] + ".class")
 	if _, err := os.Stat(filepath.Join(classes, classFile)); errors.Is(err, os.ErrNotExist) {
 		_, _ = fmt.Fprintln(stderr, "Java entrypoint class was not generated")
+
 		return javaclass.CompileErrorExit
 	} else if err != nil {
 		return 2
@@ -66,12 +68,15 @@ func compile(args []string, stderr io.Writer) int {
 		}
 		if errors.Is(err, javaclass.ErrInvalid) {
 			_, _ = fmt.Fprintln(stderr, "Java class names must use ASCII identifiers")
+
 			return javaclass.CompileErrorExit
 		}
+
 		return 2
 	}
 	if javaclass.ValidateArchive(archive.Bytes(), main) != nil || os.WriteFile(javaclass.ArchiveName, archive.Bytes(), 0o600) != nil {
 		return 2
 	}
+
 	return 0
 }

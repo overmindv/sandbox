@@ -43,6 +43,7 @@ func (e *Executor) Execute(ctx context.Context, command execution.ExecutionComma
 		select {
 		case <-ctx.Done():
 			timer.Stop()
+
 			return execution.ExecutionResult{}, ctx.Err()
 		case <-timer.C:
 		}
@@ -56,6 +57,7 @@ func (e *Executor) Execute(ctx context.Context, command execution.ExecutionComma
 	if err != nil {
 		return execution.ExecutionResult{}, err
 	}
+
 	return resultForStatus(status, command), nil
 }
 
@@ -149,8 +151,10 @@ func statusFromText(text string) (contracts.ExecutionStatus, bool, error) {
 		}
 		value = parts[0]
 		status, err := normalizeStatus(value)
+
 		return status, true, err
 	}
+
 	return "", false, nil
 }
 
@@ -173,13 +177,19 @@ func resultForStatus(status contracts.ExecutionStatus, command execution.Executi
 	switch status {
 	case contracts.StatusFailed:
 		exitCode := 1
+
 		return execution.ExecutionResult{
 			Status:          contracts.StatusFailed,
 			TestsTotal:      1,
 			TestsFailed:     1,
 			FirstFailedTest: "fake::test_failure",
 			TestCases: []contracts.TestCaseResult{
-				{Name: "fake::test_failure", Status: "failed", DurationMS: 1, Message: "fake executor forced failure"},
+				{
+					Name:       "fake::test_failure",
+					Status:     "failed",
+					DurationMS: 1,
+					Message:    "fake executor forced failure",
+				},
 			},
 			Stdout:          "fake executor: failed\n",
 			Stderr:          "fake test failure\n",
@@ -216,12 +226,17 @@ func resultForStatus(status contracts.ExecutionStatus, command execution.Executi
 		}
 	default:
 		exitCode := 0
+
 		return execution.ExecutionResult{
 			Status:      contracts.StatusPassed,
 			TestsTotal:  1,
 			TestsPassed: 1,
 			TestCases: []contracts.TestCaseResult{
-				{Name: "fake::test_success", Status: "passed", DurationMS: 1},
+				{
+					Name:       "fake::test_success",
+					Status:     "passed",
+					DurationMS: 1,
+				},
 			},
 			Stdout:          "fake executor: passed\n",
 			CPUms:           1,

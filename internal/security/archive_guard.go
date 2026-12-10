@@ -28,6 +28,7 @@ func ValidateArchiveDisabled(filePath string, content []byte, policy Policy) err
 	if LooksLikeArchive(filePath, content) {
 		return violation(CodeArchiveDisabled, filePath, "archives are disabled")
 	}
+
 	return nil
 }
 

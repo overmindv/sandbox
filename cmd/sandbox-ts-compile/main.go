@@ -42,6 +42,7 @@ func compile(sources []string, stderr io.Writer) int {
 		if errors.As(err, &exit) && exit.ExitCode() == 1 {
 			return tsjob.CompileError
 		}
+
 		return 2
 	}
 	var bundle bytes.Buffer
@@ -49,10 +50,12 @@ func compile(sources []string, stderr io.Writer) int {
 		if errors.Is(err, tsjob.ErrLimit) {
 			return tsjob.ArtifactLimit
 		}
+
 		return 2
 	}
 	if err := os.WriteFile(tsjob.BundleName, bundle.Bytes(), 0o600); err != nil {
 		return 2
 	}
+
 	return 0
 }

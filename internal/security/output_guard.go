@@ -10,6 +10,7 @@ func TruncateOutput(stdout string, stderr string, policy Policy) (string, string
 
 	nextStdout, stdoutTruncated := truncateStringBytes(stdout, policy.MaxStdoutBytes)
 	nextStderr, stderrTruncated := truncateStringBytes(stderr, policy.MaxStderrBytes)
+
 	return nextStdout, nextStderr, stdoutTruncated || stderrTruncated
 }
 
@@ -23,5 +24,6 @@ func truncateStringBytes(value string, maxBytes int) (string, bool) {
 	if maxBytes == 0 {
 		return "", value != ""
 	}
+
 	return strings.ToValidUTF8(value[:maxBytes], ""), true
 }

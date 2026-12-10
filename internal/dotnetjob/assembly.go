@@ -82,6 +82,7 @@ func IsAssembly(data []byte) bool {
 		return false
 	}
 	meta := imageData(data, sections, sectionsEnd, managed.Metadata)
+
 	return len(meta) >= 16 && bytes.HasPrefix(meta, []byte("BSJB"))
 }
 
@@ -108,7 +109,9 @@ func imageData(data, sections []byte, headersEnd int, dir pe.DataDirectory) []by
 		if uint64(section.PointerToRawData) < uint64(headersEnd) || offset+length > uint64(len(data)) {
 			return nil
 		}
+
 		return data[offset : offset+length]
 	}
+
 	return nil
 }

@@ -12,5 +12,6 @@ func FileTextContains(command ExecutionCommand, needle string) bool {
 			return true
 		}
 	}
+
 	return false
 }

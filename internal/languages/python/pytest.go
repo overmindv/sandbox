@@ -38,6 +38,7 @@ func PytestArgv(base []string, testEntrypoint string) []string {
 	if len(argv) == 0 {
 		argv = []string{"python3", "-m", "pytest", "-q", "--disable-warnings", "--tb=short", "-p", "_sandbox_pytest_plugin"}
 	}
+
 	return append(argv, testEntrypoint)
 }
 
@@ -86,10 +87,12 @@ func ParsePytestResult(input PytestResultInput) execution.ExecutionResult {
 	}
 	if hasFailedTests(result.TestCases) || result.TestsFailed > 0 {
 		result.Status = contracts.StatusFailed
+
 		return result
 	}
 	if reportExitStatus == 0 {
 		result.Status = contracts.StatusPassed
+
 		return result
 	}
 
@@ -112,6 +115,7 @@ func decodePytestReport(files map[string][]byte) (pytestReport, bool, error) {
 	if report.SchemaVersion != "" && report.SchemaVersion != PytestReportSchemaVersion {
 		return pytestReport{}, true, fmt.Errorf("pytest report schema_version must be %q", PytestReportSchemaVersion)
 	}
+
 	return report, true, nil
 }
 
@@ -129,6 +133,7 @@ func applyPytestReport(result *execution.ExecutionResult, report pytestReport) {
 		result.TestsTotal++
 		if status == "passed" {
 			result.TestsPassed++
+
 			continue
 		}
 		if status == "failed" || status == "error" {
@@ -149,11 +154,17 @@ func applyPytestSummary(result *execution.ExecutionResult, output string) {
 	result.TestsFailed = failed + errors
 	result.TestsTotal = result.TestsPassed + result.TestsFailed
 	if failed > 0 {
-		result.TestCases = append(result.TestCases, contracts.TestCaseResult{Name: "pytest::summary", Status: "failed"})
+		result.TestCases = append(result.TestCases, contracts.TestCaseResult{
+			Name:   "pytest::summary",
+			Status: "failed",
+		})
 		result.FirstFailedTest = "pytest::summary"
 	}
 	if errors > 0 {
-		result.TestCases = append(result.TestCases, contracts.TestCaseResult{Name: "pytest::summary", Status: "error"})
+		result.TestCases = append(result.TestCases, contracts.TestCaseResult{
+			Name:   "pytest::summary",
+			Status: "error",
+		})
 		if result.FirstFailedTest == "" {
 			result.FirstFailedTest = "pytest::summary"
 		}
@@ -173,6 +184,7 @@ func summaryCount(output string, label string) int {
 			return count
 		}
 	}
+
 	return 0
 }
 
@@ -194,6 +206,7 @@ func testcaseMessages(testcases []contracts.TestCaseResult) string {
 		builder.WriteString(testcase.Message)
 		builder.WriteByte('\n')
 	}
+
 	return builder.String()
 }
 
@@ -209,6 +222,7 @@ func looksLikeSyntaxError(output string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -218,6 +232,7 @@ func hasFailedTests(testcases []contracts.TestCaseResult) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -227,6 +242,7 @@ func hasErroredTests(testcases []contracts.TestCaseResult) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -237,5 +253,6 @@ func withError(result execution.ExecutionResult, status contracts.ExecutionStatu
 		Message:   message,
 		Retryable: retryable,
 	}
+
 	return result
 }

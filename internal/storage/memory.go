@@ -69,10 +69,16 @@ func (s *MemoryRunStore) ReserveAttempt(ctx context.Context, req contracts.RunRe
 			if err != nil {
 				return AttemptReservation{}, err
 			}
-			return AttemptReservation{State: AttemptDuplicateCompleted, Result: cloned}, nil
+
+			return AttemptReservation{
+				State:  AttemptDuplicateCompleted,
+				Result: cloned,
+			}, nil
 		}
 		if existing.Status == AttemptStatusRunning {
-			return AttemptReservation{State: AttemptDuplicateRunning}, nil
+			return AttemptReservation{
+				State: AttemptDuplicateRunning,
+			}, nil
 		}
 		existing.Status = AttemptStatusRunning
 		existing.WorkerInstanceID = workerID
@@ -84,7 +90,10 @@ func (s *MemoryRunStore) ReserveAttempt(ctx context.Context, req contracts.RunRe
 		existing.LastErrorMessage = ""
 		existing.UpdatedAt = existing.StartedAt
 		s.attempts[req.AttemptID] = existing
-		return AttemptReservation{State: AttemptReserved}, nil
+
+		return AttemptReservation{
+			State: AttemptReserved,
+		}, nil
 	}
 
 	now := s.now()
@@ -130,7 +139,10 @@ func (s *MemoryRunStore) ReserveAttempt(ctx context.Context, req contracts.RunRe
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	}
-	return AttemptReservation{State: AttemptReserved}, nil
+
+	return AttemptReservation{
+		State: AttemptReserved,
+	}, nil
 }
 
 func (s *MemoryRunStore) CompleteAttempt(ctx context.Context, result contracts.RunResult) error {
@@ -180,6 +192,7 @@ func (s *MemoryRunStore) CompleteAttempt(ctx context.Context, result contracts.R
 	for _, artifact := range ArtifactsFromRunResult(attempt.RunID, result, now) {
 		s.artifacts[artifact.ArtifactID] = artifact
 	}
+
 	return nil
 }
 
@@ -225,6 +238,7 @@ func (s *MemoryRunStore) FailAttempt(ctx context.Context, failure AttemptFailure
 		run.UpdatedAt = failedAt
 		s.runs[attempt.RunID] = run
 	}
+
 	return nil
 }
 
@@ -244,6 +258,7 @@ func (s *MemoryRunStore) GetAttemptResult(ctx context.Context, attemptID string)
 	if err != nil {
 		return contracts.RunResult{}, false, err
 	}
+
 	return cloned, true, nil
 }
 
@@ -259,7 +274,12 @@ func (s *MemoryRunStore) BindIdempotencyKey(ctx context.Context, key string, att
 		if existing.AttemptID != attemptID {
 			return IdempotencyKeyBinding{}, ErrIdempotencyConflict
 		}
-		return IdempotencyKeyBinding{Key: key, AttemptID: attemptID, Created: false}, nil
+
+		return IdempotencyKeyBinding{
+			Key:       key,
+			AttemptID: attemptID,
+			Created:   false,
+		}, nil
 	}
 
 	attempt, ok := s.attempts[attemptID]
@@ -275,7 +295,12 @@ func (s *MemoryRunStore) BindIdempotencyKey(ctx context.Context, key string, att
 		RequestHash: attempt.RequestHash,
 		CreatedAt:   now,
 	}
-	return IdempotencyKeyBinding{Key: key, AttemptID: attemptID, Created: true}, nil
+
+	return IdempotencyKeyBinding{
+		Key:       key,
+		AttemptID: attemptID,
+		Created:   true,
+	}, nil
 }
 
 func (s *MemoryRunStore) UpsertWorkerInstance(ctx context.Context, worker WorkerInstanceRecord) error {
@@ -286,6 +311,7 @@ func (s *MemoryRunStore) UpsertWorkerInstance(ctx context.Context, worker Worker
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.upsertWorkerInstanceLocked(worker)
+
 	return nil
 }
 
@@ -313,6 +339,7 @@ func (s *MemoryRunStore) ReplaceWorkerCapabilities(ctx context.Context, workerID
 		records[key] = capability
 	}
 	s.workerCapabilities[workerID] = records
+
 	return nil
 }
 
@@ -328,6 +355,7 @@ func (s *MemoryRunStore) GetWorkerInstance(ctx context.Context, workerID string)
 	if !ok {
 		return WorkerInstanceRecord{}, false, nil
 	}
+
 	return cloneWorkerInstance(worker), true, nil
 }
 
@@ -348,8 +376,10 @@ func (s *MemoryRunStore) ListWorkerCapabilities(ctx context.Context, workerID st
 		if records[i].LanguageID == records[j].LanguageID {
 			return records[i].LanguageVersion < records[j].LanguageVersion
 		}
+
 		return records[i].LanguageID < records[j].LanguageID
 	})
+
 	return records, nil
 }
 
@@ -372,6 +402,7 @@ func (s *MemoryRunStore) GetRunBySubmission(ctx context.Context, submissionID st
 			run = candidate
 		}
 	}
+
 	return cloneRunRecord(run), true, nil
 }
 
@@ -387,6 +418,7 @@ func (s *MemoryRunStore) GetAttempt(ctx context.Context, attemptID string) (Atte
 	if !ok {
 		return AttemptRecord{}, false, nil
 	}
+
 	return cloneAttemptRecord(attempt), true, nil
 }
 
@@ -397,6 +429,7 @@ func (s *MemoryRunStore) ListRunFiles(ctx context.Context, runID string) ([]RunF
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+
 	return cloneRunFiles(s.runFiles[runID]), nil
 }
 
@@ -407,6 +440,7 @@ func (s *MemoryRunStore) ListRunTests(ctx context.Context, runID string) ([]RunT
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+
 	return cloneRunTests(s.runTests[runID]), nil
 }
 
@@ -417,6 +451,7 @@ func (s *MemoryRunStore) ListAttemptTestResults(ctx context.Context, attemptID s
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+
 	return cloneAttemptTestResults(s.attemptTestResults[attemptID]), nil
 }
 
@@ -441,6 +476,7 @@ func (s *MemoryRunStore) ListArtifacts(ctx context.Context, runID string, attemp
 	sort.Slice(records, func(i, j int) bool {
 		return records[i].ArtifactID < records[j].ArtifactID
 	})
+
 	return records, nil
 }
 
@@ -473,6 +509,7 @@ func (s *MemoryRunStore) AppendOutboxEvent(ctx context.Context, event OutboxEven
 		event.HeadersJSON = EmptyHeadersJSON()
 	}
 	s.outbox[event.EventID] = cloneOutboxEvent(event)
+
 	return cloneOutboxEvent(event), nil
 }
 
@@ -495,11 +532,13 @@ func (s *MemoryRunStore) ListOutboxEvents(ctx context.Context, filter OutboxFilt
 		if records[i].AvailableAt.Equal(records[j].AvailableAt) {
 			return records[i].EventID < records[j].EventID
 		}
+
 		return records[i].AvailableAt.Before(records[j].AvailableAt)
 	})
 	if filter.Limit > 0 && len(records) > filter.Limit {
 		records = records[:filter.Limit]
 	}
+
 	return records, nil
 }
 
@@ -520,6 +559,7 @@ func (s *MemoryRunStore) MarkOutboxPublished(ctx context.Context, eventID string
 	event.PublishedAt = &publishedAt
 	event.UpdatedAt = publishedAt
 	s.outbox[eventID] = event
+
 	return nil
 }
 
@@ -573,6 +613,7 @@ func (s *MemoryRunStore) nextAttemptNoLocked(runID string) int {
 			attemptNo = attempt.AttemptNo + 1
 		}
 	}
+
 	return attemptNo
 }
 
@@ -581,6 +622,7 @@ func cloneRunRequest(req contracts.RunRequest) (contracts.RunRequest, error) {
 	if err := cloneJSON(req, &cloned); err != nil {
 		return contracts.RunRequest{}, err
 	}
+
 	return cloned, nil
 }
 
@@ -589,6 +631,7 @@ func cloneRunResult(result contracts.RunResult) (contracts.RunResult, error) {
 	if err := cloneJSON(result, &cloned); err != nil {
 		return contracts.RunResult{}, err
 	}
+
 	return cloned, nil
 }
 
@@ -597,6 +640,7 @@ func cloneJSON(source any, target any) error {
 	if err != nil {
 		return err
 	}
+
 	return json.Unmarshal(data, target)
 }
 
@@ -605,6 +649,7 @@ func cloneRunRecord(record RunRecord) RunRecord {
 		completedAt := *record.CompletedAt
 		record.CompletedAt = &completedAt
 	}
+
 	return record
 }
 
@@ -619,6 +664,7 @@ func cloneAttemptRecord(record AttemptRecord) AttemptRecord {
 		leaseExpiresAt := *record.LeaseExpiresAt
 		record.LeaseExpiresAt = &leaseExpiresAt
 	}
+
 	return record
 }
 
@@ -627,6 +673,7 @@ func cloneWorkerInstance(record WorkerInstanceRecord) WorkerInstanceRecord {
 		stoppedAt := *record.StoppedAt
 		record.StoppedAt = &stoppedAt
 	}
+
 	return record
 }
 
@@ -636,8 +683,10 @@ func cloneRunFiles(records []RunFileRecord) []RunFileRecord {
 		if cloned[i].Kind == cloned[j].Kind {
 			return cloned[i].Path < cloned[j].Path
 		}
+
 		return cloned[i].Kind < cloned[j].Kind
 	})
+
 	return cloned
 }
 
@@ -650,6 +699,7 @@ func cloneRunTests(records []RunTestRecord) []RunTestRecord {
 	sort.Slice(cloned, func(i, j int) bool {
 		return cloned[i].OrderIndex < cloned[j].OrderIndex
 	})
+
 	return cloned
 }
 
@@ -662,6 +712,7 @@ func cloneAttemptTestResults(records []AttemptTestResultRecord) []AttemptTestRes
 	sort.Slice(cloned, func(i, j int) bool {
 		return cloned[i].OrderIndex < cloned[j].OrderIndex
 	})
+
 	return cloned
 }
 
@@ -672,6 +723,7 @@ func cloneOutboxEvent(event OutboxEventRecord) OutboxEventRecord {
 		publishedAt := *event.PublishedAt
 		event.PublishedAt = &publishedAt
 	}
+
 	return event
 }
 

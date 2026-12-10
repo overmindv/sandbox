@@ -40,6 +40,7 @@ func MainClass(source string) (string, bool) {
 	if !ok {
 		return "", false
 	}
+
 	return strings.ReplaceAll(stem, "/", "."), true
 }
 
@@ -49,11 +50,13 @@ func KotlinMainClass(source string) (string, bool) {
 		return "", false
 	}
 	i := strings.LastIndexByte(stem, '/') + 1
+
 	return strings.ReplaceAll(stem[:i], "/", ".") + strings.ToUpper(stem[i:i+1]) + stem[i+1:] + "Kt", true
 }
 
 func sourceStem(source, suffix string) (string, bool) {
 	stem, ok := strings.CutSuffix(source, suffix)
+
 	return stem, ok && len(source) <= 240 && sourceName.MatchString(stem)
 }
 
@@ -67,7 +70,10 @@ func WriteKotlinArchive(dst io.Writer, classes fs.FS) error {
 }
 
 func writeArchive(dst io.Writer, classes fs.FS, moduleIndex string) error {
-	w := zip.NewWriter(&boundedWriter{dst: dst, left: MaxBytes})
+	w := zip.NewWriter(&boundedWriter{
+		dst:  dst,
+		left: MaxBytes,
+	})
 	count := 0
 	err := fs.WalkDir(classes, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -103,18 +109,23 @@ func writeArchive(dst io.Writer, classes fs.FS, moduleIndex string) error {
 		}
 		size := uint64(len(data))
 		out, err := w.CreateRaw(&zip.FileHeader{
-			Name: name, Method: zip.Store, CRC32: crc32.ChecksumIEEE(data),
-			CompressedSize64: size, UncompressedSize64: size,
+			Name:               name,
+			Method:             zip.Store,
+			CRC32:              crc32.ChecksumIEEE(data),
+			CompressedSize64:   size,
+			UncompressedSize64: size,
 		})
 		if err != nil {
 			return err
 		}
 		_, err = out.Write(data)
+
 		return err
 	})
 	if err != nil {
 		return err
 	}
+
 	return w.Close()
 }
 
@@ -153,6 +164,7 @@ func ValidateArchive(data []byte, main string) error {
 	if !found {
 		return ErrInvalid
 	}
+
 	return nil
 }
 
@@ -167,5 +179,6 @@ func (w *boundedWriter) Write(p []byte) (int, error) {
 	}
 	n, err := w.dst.Write(p)
 	w.left -= n
+
 	return n, err
 }

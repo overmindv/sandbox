@@ -70,7 +70,9 @@ func newConsumer(cfg config.KafkaConfig, security connectionSecurity) (*KafkaCon
 		return nil, err
 	}
 
-	return &KafkaConsumer{reader: kafkago.NewReader(readerConfig)}, nil
+	return &KafkaConsumer{
+		reader: kafkago.NewReader(readerConfig),
+	}, nil
 }
 
 func (c *KafkaConsumer) FetchMessage(ctx context.Context) (Message, error) {
@@ -78,6 +80,7 @@ func (c *KafkaConsumer) FetchMessage(ctx context.Context) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
+
 	return messageFromKafka(msg), nil
 }
 
@@ -86,6 +89,7 @@ func (c *KafkaConsumer) CommitMessages(ctx context.Context, messages ...Message)
 	for _, msg := range messages {
 		kafkaMessages = append(kafkaMessages, messageToKafka(msg))
 	}
+
 	return c.reader.CommitMessages(ctx, kafkaMessages...)
 }
 
@@ -113,7 +117,10 @@ func messageFromKafka(msg kafkago.Message) Message {
 func messageToKafka(msg Message) kafkago.Message {
 	headers := make([]kafkago.Header, 0, len(msg.Headers))
 	for key, value := range msg.Headers {
-		headers = append(headers, kafkago.Header{Key: key, Value: []byte(value)})
+		headers = append(headers, kafkago.Header{
+			Key:   key,
+			Value: []byte(value),
+		})
 	}
 
 	return kafkago.Message{
@@ -133,5 +140,6 @@ func cloneBytes(value []byte) []byte {
 	}
 	cloned := make([]byte, len(value))
 	copy(cloned, value)
+
 	return cloned
 }

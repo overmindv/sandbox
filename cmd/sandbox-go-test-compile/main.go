@@ -38,6 +38,7 @@ func compile() error {
 		return err
 	}
 	err = buildTests(workspace, goTool, out, os.Stdout, os.Stderr)
+
 	return errors.Join(err, out.Close())
 }
 
@@ -59,18 +60,23 @@ func listPackages(tool, workspace string, stderr io.Writer) ([]listedPackage, er
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	bounded := &io.LimitedReader{R: stream, N: 1 << 20}
+	bounded := &io.LimitedReader{
+		R: stream,
+		N: 1 << 20,
+	}
 	list, readErr := decodePackageList(bounded)
 	if bounded.N == 0 {
 		readErr = fmt.Errorf("%w: package list exceeds the size limit", errBuild)
 	}
 	if readErr != nil {
 		_ = cmd.Process.Kill()
+
 		return nil, errors.Join(readErr, cmd.Wait())
 	}
 	if err := cmd.Wait(); err != nil {
 		return nil, goCommandError(err)
 	}
+
 	return list, nil
 }
 
@@ -139,7 +145,10 @@ func buildTests(workspace, tool string, out, stdout, stderr io.Writer) error {
 			return err
 		}
 		total += size
-		packages = append(packages, gotestjob.Package{Dir: dir, ImportPath: pkg.ImportPath})
+		packages = append(packages, gotestjob.Package{
+			Dir:        dir,
+			ImportPath: pkg.ImportPath,
+		})
 	}
 	index, err := json.Marshal(packages)
 	if err != nil {
@@ -154,6 +163,7 @@ func buildTests(workspace, tool string, out, stdout, stderr io.Writer) error {
 	if _, err := archive.Write(index); err != nil {
 		return err
 	}
+
 	return archive.Close()
 }
 
@@ -178,11 +188,18 @@ func appendBinary(archive *tar.Writer, filename, entry string, total int64) (int
 	if _, err := io.CopyN(archive, binary, size); err != nil {
 		return 0, err
 	}
+
 	return size, nil
 }
 
 func header(name string, size int64) *tar.Header {
-	return &tar.Header{Name: name, Mode: 0o600, Size: size, Typeflag: tar.TypeReg, Format: tar.FormatUSTAR}
+	return &tar.Header{
+		Name:     name,
+		Mode:     0o600,
+		Size:     size,
+		Typeflag: tar.TypeReg,
+		Format:   tar.FormatUSTAR,
+	}
 }
 
 func packageDir(workspace, dir string) (string, error) {
@@ -191,6 +208,7 @@ func packageDir(workspace, dir string) (string, error) {
 	if err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
 		return "", fmt.Errorf("%w: package outside workspace", errBuild)
 	}
+
 	return rel, nil
 }
 
@@ -199,5 +217,6 @@ func goCommandError(err error) error {
 	if errors.As(err, &exit) {
 		return fmt.Errorf("%w: go command exited with status %d", errBuild, exit.ExitCode())
 	}
+
 	return err
 }

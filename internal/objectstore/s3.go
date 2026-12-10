@@ -84,6 +84,7 @@ func NewS3Store(cfg S3Config) (*S3Store, error) {
 			return nil, ErrInvalidKey
 		}
 	}
+
 	return &S3Store{
 		readOnly:        cfg.ReadOnly,
 		keyPrefix:       prefix,
@@ -95,8 +96,11 @@ func NewS3Store(cfg S3Config) (*S3Store, error) {
 		secretAccessKey: strings.TrimSpace(cfg.SecretAccessKey),
 		forcePathStyle:  cfg.ForcePathStyle,
 		requestTimeout:  time.Duration(timeoutMS) * time.Millisecond,
-		client:          &http.Client{Timeout: time.Duration(timeoutMS) * time.Millisecond, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		now:             func() time.Time { return time.Now().UTC() },
+		client: &http.Client{
+			Timeout:       time.Duration(timeoutMS) * time.Millisecond,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		now: func() time.Time { return time.Now().UTC() },
 	}, nil
 }
 
@@ -209,6 +213,7 @@ func (s *S3Store) Get(ctx context.Context, bucket string, key string) ([]byte, e
 	if len(payload) > limit {
 		return nil, ErrTooLarge
 	}
+
 	return payload, nil
 }
 
@@ -220,6 +225,7 @@ func (s *S3Store) Close() error {
 	if s.client != nil {
 		s.client.CloseIdleConnections()
 	}
+
 	return nil
 }
 
@@ -227,10 +233,12 @@ func (s *S3Store) objectURL(bucket string, key string) url.URL {
 	location := *s.endpoint
 	if s.forcePathStyle {
 		location.Path = joinURLPath(location.Path, bucket, key)
+
 		return location
 	}
 	location.Host = bucket + "." + location.Host
 	location.Path = joinURLPath(location.Path, key)
+
 	return location
 }
 
@@ -281,7 +289,10 @@ func (s *S3Store) sign(req *http.Request, payloadHash string, signedHeaderNames 
 func parseS3Endpoint(endpoint string, region string) (*url.URL, error) {
 	endpoint = strings.TrimSpace(endpoint)
 	if endpoint == "" {
-		return &url.URL{Scheme: "https", Host: fmt.Sprintf("s3.%s.amazonaws.com", region)}, nil
+		return &url.URL{
+			Scheme: "https",
+			Host:   fmt.Sprintf("s3.%s.amazonaws.com", region),
+		}, nil
 	}
 	if !strings.Contains(endpoint, "://") {
 		endpoint = "https://" + endpoint
@@ -298,6 +309,7 @@ func parseS3Endpoint(endpoint string, region string) (*url.URL, error) {
 	}
 	parsed.RawQuery = ""
 	parsed.Fragment = ""
+
 	return parsed, nil
 }
 
@@ -311,6 +323,7 @@ func joinURLPath(base string, parts ...string) string {
 			values = append(values, strings.Trim(part, "/"))
 		}
 	}
+
 	return "/" + path.Join(values...)
 }
 
@@ -331,11 +344,13 @@ func signingKey(secret string, date string, region string) []byte {
 	dateKey := hmacSHA256([]byte("AWS4"+secret), []byte(date))
 	regionKey := hmacSHA256(dateKey, []byte(region))
 	serviceKey := hmacSHA256(regionKey, []byte(s3ServiceName))
+
 	return hmacSHA256(serviceKey, []byte(aws4Request))
 }
 
 func hmacSHA256(key []byte, data []byte) []byte {
 	mac := hmac.New(sha256.New, key)
 	_, _ = mac.Write(data)
+
 	return mac.Sum(nil)
 }

@@ -64,6 +64,7 @@ func (a *Adapter) BuildCommand(ctx context.Context, req contracts.RunRequest, re
 	command.Argv = GoTestArgv(resolved.Version.Execution.Command.Argv)
 	command.Files = buildWorkspaceFiles(command.Files)
 	command.RuntimeLimits = execution.RuntimeLimitsFromRequest(req.Limits)
+
 	return command, nil
 }
 
@@ -82,6 +83,7 @@ func buildExecutionCommand(req contracts.RunRequest, resolved languages.Resolved
 	command.Argv = []string{"go", "run", "."}
 	command.Files = buildWorkspaceFiles(command.Files)
 	command.RuntimeLimits = execution.RuntimeLimitsFromRequest(req.Limits)
+
 	return command, nil
 }
 
@@ -96,6 +98,7 @@ func validateGoFiles(req contracts.RunRequest, resolved languages.ResolvedLangua
 	if err := languages.ValidateAllowedExtensionsForAdapter(req.Tests.Files, resolved.Version.FilePolicy.AllowedExtensions); err != nil {
 		return err
 	}
+
 	return nil
 }
 
@@ -109,6 +112,7 @@ func buildWorkspaceFiles(files []execution.ExecutionFile) []execution.ExecutionF
 		Kind:    execution.FileKindBuild,
 		Content: []byte("module " + DefaultModulePath + "\n\ngo 1.26\n"),
 	})
+
 	return files
 }
 
@@ -118,6 +122,7 @@ func hasGoMod(files []execution.ExecutionFile) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -126,5 +131,6 @@ func cloneStringMap(source map[string]string) map[string]string {
 	for key, value := range source {
 		target[key] = value
 	}
+
 	return target
 }

@@ -5,6 +5,7 @@ func DiagnosticsVisibilityForRequest(req RunRequest) string {
 	if !req.PrivateInputs && req.Execution != nil && req.Execution.Suite == nil && req.Metadata["run_mode"] == "samples" {
 		return "public"
 	}
+
 	return "private"
 }
 
@@ -31,5 +32,6 @@ func RedactDiagnostics(result RunResult) RunResult {
 			result.Cases[i].Stderr = ""
 		}
 	}
+
 	return result
 }

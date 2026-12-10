@@ -46,6 +46,7 @@ func NewPostgresRunStore(ctx context.Context, cfg config.PostgresStore) (*Postgr
 
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
+
 		return nil, fmt.Errorf("ping postgres: %w", err)
 	}
 
@@ -137,7 +138,10 @@ func (s *PostgresRunStore) ReserveAttempt(ctx context.Context, req contracts.Run
 		if err := tx.Commit(); err != nil {
 			return AttemptReservation{}, err
 		}
-		return AttemptReservation{State: AttemptReserved}, nil
+
+		return AttemptReservation{
+			State: AttemptReserved,
+		}, nil
 	}
 
 	var existingSubmissionID string
@@ -161,7 +165,10 @@ func (s *PostgresRunStore) ReserveAttempt(ctx context.Context, req contracts.Run
 		if err := tx.Commit(); err != nil {
 			return AttemptReservation{}, err
 		}
-		return AttemptReservation{State: AttemptDuplicateRunning}, nil
+
+		return AttemptReservation{
+			State: AttemptDuplicateRunning,
+		}, nil
 	}
 
 	var knownResult contracts.RunResult
@@ -171,7 +178,11 @@ func (s *PostgresRunStore) ReserveAttempt(ctx context.Context, req contracts.Run
 	if err := tx.Commit(); err != nil {
 		return AttemptReservation{}, err
 	}
-	return AttemptReservation{State: AttemptDuplicateCompleted, Result: knownResult}, nil
+
+	return AttemptReservation{
+		State:  AttemptDuplicateCompleted,
+		Result: knownResult,
+	}, nil
 }
 
 func (s *PostgresRunStore) CompleteAttempt(ctx context.Context, result contracts.RunResult) error {
@@ -233,6 +244,7 @@ func (s *PostgresRunStore) CompleteAttempt(ctx context.Context, result contracts
 	if err := insertArtifactsTx(ctx, tx, ArtifactsFromRunResult(runID, result, now)); err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
@@ -282,6 +294,7 @@ func (s *PostgresRunStore) FailAttempt(ctx context.Context, failure AttemptFailu
 	`, runID, RunStatusRunning, failedAt); err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
@@ -306,6 +319,7 @@ func (s *PostgresRunStore) GetAttemptResult(ctx context.Context, attemptID strin
 	if err := json.Unmarshal(resultJSON, &result); err != nil {
 		return contracts.RunResult{}, false, err
 	}
+
 	return result, true, nil
 }
 
@@ -329,7 +343,12 @@ func (s *PostgresRunStore) BindIdempotencyKey(ctx context.Context, key string, a
 		if err := tx.Commit(); err != nil {
 			return IdempotencyKeyBinding{}, err
 		}
-		return IdempotencyKeyBinding{Key: key, AttemptID: attemptID, Created: false}, nil
+
+		return IdempotencyKeyBinding{
+			Key:       key,
+			AttemptID: attemptID,
+			Created:   false,
+		}, nil
 	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return IdempotencyKeyBinding{}, err
@@ -372,7 +391,12 @@ func (s *PostgresRunStore) BindIdempotencyKey(ctx context.Context, key string, a
 		if err := tx.Commit(); err != nil {
 			return IdempotencyKeyBinding{}, err
 		}
-		return IdempotencyKeyBinding{Key: key, AttemptID: attemptID, Created: true}, nil
+
+		return IdempotencyKeyBinding{
+			Key:       key,
+			AttemptID: attemptID,
+			Created:   true,
+		}, nil
 	}
 
 	err = tx.QueryRowContext(ctx, `
@@ -389,7 +413,12 @@ func (s *PostgresRunStore) BindIdempotencyKey(ctx context.Context, key string, a
 	if err := tx.Commit(); err != nil {
 		return IdempotencyKeyBinding{}, err
 	}
-	return IdempotencyKeyBinding{Key: key, AttemptID: attemptID, Created: false}, nil
+
+	return IdempotencyKeyBinding{
+		Key:       key,
+		AttemptID: attemptID,
+		Created:   false,
+	}, nil
 }
 
 func (s *PostgresRunStore) UpsertWorkerInstance(ctx context.Context, worker WorkerInstanceRecord) error {
@@ -414,6 +443,7 @@ func (s *PostgresRunStore) ReplaceWorkerCapabilities(ctx context.Context, worker
 			return err
 		}
 	}
+
 	return tx.Commit()
 }
 
@@ -441,6 +471,7 @@ func (s *PostgresRunStore) GetWorkerInstance(ctx context.Context, workerID strin
 	if err != nil {
 		return WorkerInstanceRecord{}, false, err
 	}
+
 	return record, true, nil
 }
 
@@ -464,6 +495,7 @@ func (s *PostgresRunStore) ListWorkerCapabilities(ctx context.Context, workerID 
 		}
 		records = append(records, record)
 	}
+
 	return records, rows.Err()
 }
 
@@ -495,6 +527,7 @@ func (s *PostgresRunStore) GetRunBySubmission(ctx context.Context, submissionID 
 	if err != nil {
 		return RunRecord{}, false, err
 	}
+
 	return record, true, nil
 }
 
@@ -529,6 +562,7 @@ func (s *PostgresRunStore) GetAttempt(ctx context.Context, attemptID string) (At
 	if err != nil {
 		return AttemptRecord{}, false, err
 	}
+
 	return record, true, nil
 }
 
@@ -552,6 +586,7 @@ func (s *PostgresRunStore) ListRunFiles(ctx context.Context, runID string) ([]Ru
 		}
 		records = append(records, record)
 	}
+
 	return records, rows.Err()
 }
 
@@ -577,6 +612,7 @@ func (s *PostgresRunStore) ListRunTests(ctx context.Context, runID string) ([]Ru
 		record.TestJSON = append(json.RawMessage(nil), testJSON...)
 		records = append(records, record)
 	}
+
 	return records, rows.Err()
 }
 
@@ -627,6 +663,7 @@ func (s *PostgresRunStore) ListAttemptTestResults(ctx context.Context, attemptID
 		record.ErrorJSON = append(json.RawMessage(nil), errorJSON...)
 		records = append(records, record)
 	}
+
 	return records, rows.Err()
 }
 
@@ -652,6 +689,7 @@ func (s *PostgresRunStore) ListArtifacts(ctx context.Context, runID string, atte
 		}
 		records = append(records, record)
 	}
+
 	return records, rows.Err()
 }
 
@@ -696,6 +734,7 @@ func (s *PostgresRunStore) AppendOutboxEvent(ctx context.Context, event OutboxEv
 	if !ok {
 		return OutboxEventRecord{}, ErrOutboxEventNotFound
 	}
+
 	return stored, nil
 }
 
@@ -741,6 +780,7 @@ func (s *PostgresRunStore) ListOutboxEvents(ctx context.Context, filter OutboxFi
 		}
 		records = append(records, record)
 	}
+
 	return records, rows.Err()
 }
 
@@ -760,6 +800,7 @@ func (s *PostgresRunStore) MarkOutboxPublished(ctx context.Context, eventID stri
 	if rowsAffected == 0 {
 		return ErrOutboxEventNotFound
 	}
+
 	return nil
 }
 
@@ -767,18 +808,21 @@ func (s *PostgresRunStore) Close() error {
 	if s == nil || s.db == nil {
 		return nil
 	}
+
 	return s.db.Close()
 }
 
 func upsertWorkerInstanceDB(ctx context.Context, db *sql.DB, worker WorkerInstanceRecord, now time.Time) error {
 	normalizeWorkerInstance(&worker, now)
 	_, err := db.ExecContext(ctx, workerInstanceUpsertSQL(), workerInstanceArgs(worker)...)
+
 	return err
 }
 
 func upsertWorkerInstanceTx(ctx context.Context, tx *sql.Tx, worker WorkerInstanceRecord, now time.Time) error {
 	normalizeWorkerInstance(&worker, now)
 	_, err := tx.ExecContext(ctx, workerInstanceUpsertSQL(), workerInstanceArgs(worker)...)
+
 	return err
 }
 
@@ -849,6 +893,7 @@ func upsertRunTx(ctx context.Context, tx *sql.Tx, run RunRecord) error {
 		ON CONFLICT (run_id) DO UPDATE
 		SET updated_at = EXCLUDED.updated_at
 	`, run.RunID, run.SubmissionID, run.UserID, run.TaskID, run.TaskVersionID, run.LanguageID, run.LanguageVersion, run.Status, run.RequestHash, run.LimitsProfileID, run.CreatedAt, run.UpdatedAt, run.CompletedAt)
+
 	return err
 }
 
@@ -883,6 +928,7 @@ func insertRunFilesTx(ctx context.Context, tx *sql.Tx, files []RunFileRecord) er
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -918,6 +964,7 @@ func insertRunTestsTx(ctx context.Context, tx *sql.Tx, tests []RunTestRecord) er
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -928,6 +975,7 @@ func nextPostgresAttemptNo(ctx context.Context, tx *sql.Tx, runID string) (int, 
 		FROM attempts
 		WHERE run_id = $1
 	`, runID).Scan(&attemptNo)
+
 	return attemptNo, err
 }
 
@@ -962,6 +1010,7 @@ func insertAttemptTestResultsTx(ctx context.Context, tx *sql.Tx, records []Attem
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -996,6 +1045,7 @@ func insertArtifactsTx(ctx context.Context, tx *sql.Tx, records []ArtifactRecord
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -1019,6 +1069,7 @@ func insertWorkerCapabilityTx(ctx context.Context, tx *sql.Tx, capability Worker
 		ON CONFLICT (worker_instance_id, language_id, language_version) DO UPDATE
 		SET max_concurrency = EXCLUDED.max_concurrency, updated_at = EXCLUDED.updated_at
 	`, capability.WorkerInstanceID, capability.LanguageID, capability.LanguageVersion, capability.MaxConcurrency, capability.CreatedAt, capability.UpdatedAt)
+
 	return err
 }
 
@@ -1038,6 +1089,7 @@ func attemptNotFoundOrConflict(ctx context.Context, tx *sql.Tx, attemptID string
 	if existingSubmissionID != submissionID {
 		return ErrAttemptConflict
 	}
+
 	return ErrAttemptConflict
 }
 
@@ -1071,6 +1123,7 @@ func (s *PostgresRunStore) getOutboxEvent(ctx context.Context, eventID string) (
 	if err != nil {
 		return OutboxEventRecord{}, false, err
 	}
+
 	return record, true, nil
 }
 
@@ -1099,6 +1152,7 @@ func scanRunRecord(row scanner) (RunRecord, error) {
 	if completedAt.Valid {
 		record.CompletedAt = &completedAt.Time
 	}
+
 	return record, err
 }
 
@@ -1121,6 +1175,7 @@ func scanWorkerInstance(row scanner) (WorkerInstanceRecord, error) {
 	if stoppedAt.Valid {
 		record.StoppedAt = &stoppedAt.Time
 	}
+
 	return record, err
 }
 
@@ -1158,6 +1213,7 @@ func scanAttemptRecord(row scanner) (AttemptRecord, error) {
 	}
 	record.RequestJSON = append(json.RawMessage(nil), requestJSON...)
 	record.ResultJSON = append(json.RawMessage(nil), resultJSON...)
+
 	return record, err
 }
 
@@ -1190,6 +1246,7 @@ func scanOutboxEvent(row scanner) (OutboxEventRecord, error) {
 	}
 	record.PayloadJSON = append(json.RawMessage(nil), payloadJSON...)
 	record.HeadersJSON = append(json.RawMessage(nil), headersJSON...)
+
 	return record, err
 }
 
@@ -1233,6 +1290,7 @@ func nullableJSON(value json.RawMessage) string {
 	if len(value) == 0 {
 		return "null"
 	}
+
 	return string(value)
 }
 

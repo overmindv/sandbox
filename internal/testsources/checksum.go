@@ -9,6 +9,7 @@ import (
 
 func SHA256Hex(content []byte) string {
 	sum := sha256.Sum256(content)
+
 	return hex.EncodeToString(sum[:])
 }
 
@@ -21,5 +22,6 @@ func VerifySHA256(content []byte, expected string) error {
 	if actual != expected {
 		return fmt.Errorf("%w: expected %s got %s", ErrChecksumMismatch, expected, actual)
 	}
+
 	return nil
 }

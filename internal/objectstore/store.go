@@ -106,6 +106,7 @@ func NormalizeKey(key string) (string, error) {
 			}
 		}
 	}
+
 	return cleaned, nil
 }
 
@@ -118,11 +119,13 @@ func NormalizeContentType(contentType string) string {
 	if err != nil || mediaType == "" {
 		return "application/octet-stream"
 	}
+
 	return contentType
 }
 
 func Digest(content []byte) string {
 	sum := sha256.Sum256(content)
+
 	return hex.EncodeToString(sum[:])
 }
 

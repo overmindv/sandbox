@@ -45,6 +45,7 @@ func (e HTTPError) Error() string {
 	if e.Body == "" {
 		return fmt.Sprintf("go-judge http status %d", e.StatusCode)
 	}
+
 	return fmt.Sprintf("go-judge http status %d: %s", e.StatusCode, e.Body)
 }
 
@@ -83,7 +84,10 @@ func NewClient(cfg config.GoJudgeClient) (*Client, error) {
 	}
 
 	transport := &http.Transport{
-		DialContext:         (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		DialContext: (&net.Dialer{
+			Timeout:   5 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
 		TLSClientConfig:     tlsConfig,
 		TLSHandshakeTimeout: 5 * time.Second,
 		MaxIdleConns:        maxIdle,
@@ -135,6 +139,7 @@ func (c *Client) Healthy(ctx context.Context) bool {
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, resp.Body)
+
 	return resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices
 }
 
@@ -150,6 +155,7 @@ func (c *Client) runOnce(ctx context.Context, body []byte) ([]Result, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+
 		return nil, fmt.Errorf("%w: %v", ErrInfrastructure, err)
 	}
 	defer resp.Body.Close()
@@ -164,6 +170,7 @@ func (c *Client) runOnce(ctx context.Context, body []byte) ([]Result, error) {
 		if httpErr.Retryable {
 			return nil, fmt.Errorf("%w: %w", ErrInfrastructure, httpErr)
 		}
+
 		return nil, fmt.Errorf("%w: %w", ErrRequestFailed, httpErr)
 	}
 
@@ -175,12 +182,14 @@ func (c *Client) runOnce(ctx context.Context, body []byte) ([]Result, error) {
 	if !errors.Is(decoder.Decode(&struct{}{}), io.EOF) {
 		return nil, ErrProtocol
 	}
+
 	return results, nil
 }
 
 func (c *Client) endpoint(path string) string {
 	next := *c.baseURL
 	next.Path = strings.TrimRight(next.Path, "/") + path
+
 	return next.String()
 }
 
@@ -194,11 +203,15 @@ func NewExecutor(cfg config.GoJudgeClient) (*Executor, error) {
 	if err != nil {
 		return nil, err
 	}
-	executor := &Executor{client: client}
+	executor := &Executor{
+		client: client,
+	}
 	if strings.TrimSpace(cfg.CompilerURL) != "" {
 		compiler, err := NewClient(config.GoJudgeClient{
-			BaseURL: cfg.CompilerURL, RequestTimeoutMS: int(goCompileBudget / time.Millisecond),
-			MaxIdleConnections: cfg.MaxIdleConnections, TLS: cfg.TLS,
+			BaseURL:            cfg.CompilerURL,
+			RequestTimeoutMS:   int(goCompileBudget / time.Millisecond),
+			MaxIdleConnections: cfg.MaxIdleConnections,
+			TLS:                cfg.TLS,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("configure compiler: %w", err)
@@ -208,6 +221,7 @@ func NewExecutor(cfg config.GoJudgeClient) (*Executor, error) {
 		}
 		executor.compiler = compiler
 	}
+
 	return executor, nil
 }
 
@@ -223,32 +237,38 @@ func (e *Executor) Execute(ctx context.Context, command execution.ExecutionComma
 		if e.compiler == nil {
 			return execution.ExecutionResult{}, fmt.Errorf("%w: C# compiler is not configured", ErrInfrastructure)
 		}
+
 		return e.executeCompiledCSharp(ctx, command, request)
 	}
 	if command.Adapter == typescript.AdapterName {
 		if e.compiler == nil {
 			return execution.ExecutionResult{}, fmt.Errorf("%w: TypeScript compiler is not configured", ErrInfrastructure)
 		}
+
 		return e.executeCompiledTypeScript(ctx, command, request)
 	}
 	if adapter, ok := jvm.Lookup(command.Adapter); ok {
 		if e.compiler == nil {
 			return execution.ExecutionResult{}, fmt.Errorf("%w: %s compiler is not configured", ErrInfrastructure, adapter.Label())
 		}
+
 		return e.executeCompiledJVM(ctx, adapter, command, request)
 	}
 	if adapter, ok := native.Lookup(command.Adapter); ok {
 		if e.compiler == nil {
 			return execution.ExecutionResult{}, fmt.Errorf("%w: %s compiler is not configured", ErrInfrastructure, adapter.Label())
 		}
+
 		return e.executeCompiledNative(ctx, adapter, command, request)
 	}
 	if e.BuildAllowance(command) != 0 {
 		if !execution.IsExecutionMode(command) {
 			return e.executeCompiledGoTests(ctx, command, request)
 		}
+
 		return e.executeCompiledGo(ctx, command, request)
 	}
+
 	return executeRequest(ctx, e.client, command, request)
 }
 
@@ -264,11 +284,13 @@ func executeRequest(ctx context.Context, client *Client, command execution.Execu
 		if err := ValidateExecutionBatch(results, len(command.Inputs)); err != nil {
 			return protocolErrorResult(), nil
 		}
+
 		return ExecutionResultFromResponseBatch(command, results), nil
 	}
 	if err := ValidateResponse(results); err != nil {
 		return protocolErrorResult(), nil
 	}
+
 	return ExecutionResultFromResponse(command, results[0]), nil
 }
 
@@ -278,6 +300,7 @@ func (e *Executor) Healthy() bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
+
 	return e.client.Healthy(ctx)
 }
 
@@ -300,6 +323,7 @@ func IsRetryableInfrastructureError(err error) bool {
 	if errors.As(err, &netErr) {
 		return netErr.Timeout()
 	}
+
 	return false
 }
 
@@ -321,5 +345,12 @@ var _ execution.Executor = (*Executor)(nil)
 
 // Protocol corruption не превращается в пользовательский verdict.
 func protocolErrorResult() execution.ExecutionResult {
-	return execution.ExecutionResult{Status: contracts.StatusInvalidRequest, Error: &contracts.RunError{Code: "checker_error", Message: "invalid execution protocol", Retryable: false}}
+	return execution.ExecutionResult{
+		Status: contracts.StatusInvalidRequest,
+		Error: &contracts.RunError{
+			Code:      "checker_error",
+			Message:   "invalid execution protocol",
+			Retryable: false,
+		},
+	}
 }

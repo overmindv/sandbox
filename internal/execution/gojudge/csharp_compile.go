@@ -31,6 +31,7 @@ func (e *Executor) executeCompiledCSharp(ctx context.Context, command execution.
 	if limit := command.RuntimeLimits.WorkspaceBytes; limit > 0 && int64(len(assembly)) > limit {
 		return csharpArtifactLimit(execution.ExecutionResult{}), nil
 	}
+
 	return e.runCompiledArtifact(ctx, compileCtx, command, run, dotnetjob.AssemblyName, command.Argv, nil,
 		func(ctx context.Context, runner *Client) (string, error) {
 			return runner.putNamedArtifact(ctx, dotnetjob.AssemblyName, assembly)
@@ -43,15 +44,22 @@ func (e *Executor) buildCSharp(ctx context.Context, command execution.ExecutionC
 	build := execution.ExecutionCommand{
 		Argv: command.CompileArgv,
 		RuntimeLimits: execution.RuntimeLimits{
-			CPUms: 8000, WallMS: int(csharpCompileWall / time.Millisecond), MemoryBytes: 512 << 20, PIDs: 32,
-			StdoutBytes: min(32768, command.RuntimeLimits.StdoutBytes), StderrBytes: min(32768, command.RuntimeLimits.StderrBytes),
+			CPUms:       8000,
+			WallMS:      int(csharpCompileWall / time.Millisecond),
+			MemoryBytes: 512 << 20,
+			PIDs:        32,
+			StdoutBytes: min(32768, command.RuntimeLimits.StdoutBytes),
+			StderrBytes: min(32768, command.RuntimeLimits.StderrBytes),
 		},
 	}
 	cmd := baseCommand(build, input, nil, dotnetjob.MaxBytes, "")
 	cmd.CopyOutCached = []string{optionalCopyOut(dotnetjob.AssemblyName)}
 	compiler, closeCompiler := e.compiler.fileSession()
 	defer closeCompiler()
-	results, err := compiler.Run(ctx, Request{RequestID: id, Cmd: []Command{cmd}})
+	results, err := compiler.Run(ctx, Request{
+		RequestID: id,
+		Cmd:       []Command{cmd},
+	})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -70,6 +78,7 @@ func (e *Executor) buildCSharp(ctx context.Context, command execution.ExecutionC
 		if !dotnetjob.IsAssembly(data) {
 			return nil, nil, ErrProtocol
 		}
+
 		return data, nil, nil
 	case StatusFileError, StatusInternalError:
 		return nil, nil, fmt.Errorf("%w: C# compiler could not run", ErrInfrastructure)
@@ -86,6 +95,7 @@ func (e *Executor) buildCSharp(ctx context.Context, command execution.ExecutionC
 		default:
 			return nil, nil, fmt.Errorf("%w: C# compiler could not prepare output", ErrInfrastructure)
 		}
+
 		return nil, &verdict, nil
 	}
 }

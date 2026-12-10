@@ -20,6 +20,7 @@ func ValidateRuntimeEnvironment(environment map[string]string) error {
 			return violation(CodeRuntimeSecretEnv, "environment."+name, "secrets must not be copied into sandbox runtime")
 		}
 	}
+
 	return nil
 }
 
@@ -36,5 +37,6 @@ func IsSensitiveEnvName(name string) bool {
 			return true
 		}
 	}
+
 	return false
 }

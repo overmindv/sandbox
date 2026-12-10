@@ -23,7 +23,12 @@ func (p *ObjectStorageProvider) CacheStats() CacheStats {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return CacheStats{Items: len(p.cache), Bytes: p.cacheBytes, Evictions: p.cacheEvictions}
+
+	return CacheStats{
+		Items:     len(p.cache),
+		Bytes:     p.cacheBytes,
+		Evictions: p.cacheEvictions,
+	}
 }
 
 func (p *ObjectStorageProvider) SetCacheMetrics(metrics *observability.SchedulerMetrics) {
@@ -58,6 +63,7 @@ func (p *ObjectStorageProvider) getCached(key string, expectedChecksum string) (
 			Err:    fmt.Errorf("%w: expected %s got %s", ErrChecksumMismatch, expectedChecksum, item.payloadSHA256),
 		}
 	}
+
 	return cloneSuite(item.suite), true, nil
 }
 
@@ -100,6 +106,7 @@ func cachedSuiteBytes(key string, suite Suite, checksum string) int {
 	for _, file := range suite.Files {
 		size += 64 + len(file.Path) + len(file.ContentB64) + len(file.ChecksumSHA256)
 	}
+
 	return size
 }
 
@@ -123,6 +130,7 @@ func (p *ObjectStorageProvider) expireCacheLocked() bool {
 		p.removeCachedLocked(item, true)
 		removed = true
 	}
+
 	return removed
 }
 

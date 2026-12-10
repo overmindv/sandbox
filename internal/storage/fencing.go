@@ -34,6 +34,7 @@ func (s *PostgresRunStore) AcquireAttempt(ctx context.Context, attemptID string)
 		if err == nil {
 			err = ErrAttemptInProgress
 		}
+
 		return ctx, nil, err
 	}
 	var once sync.Once
@@ -48,6 +49,7 @@ func (s *PostgresRunStore) AcquireAttempt(ctx context.Context, attemptID string)
 			_ = conn.Close()
 		})
 	}
+
 	return context.WithValue(ctx, attemptConnectionKey{}, attemptConnection{s, conn}), release, nil
 }
 
@@ -55,5 +57,6 @@ func (s *PostgresRunStore) beginTx(ctx context.Context) (*sql.Tx, error) {
 	if owned, ok := ctx.Value(attemptConnectionKey{}).(attemptConnection); ok && owned.store == s {
 		return owned.conn.BeginTx(ctx, nil)
 	}
+
 	return s.db.BeginTx(ctx, nil)
 }

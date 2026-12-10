@@ -23,6 +23,7 @@ var ErrReservedWorkspacePath = errors.New("reserved python workspace path")
 func buildWorkspaceFiles(files []execution.ExecutionFile) []execution.ExecutionFile {
 	files = append([]execution.ExecutionFile(nil), files...)
 	files = append(files, HarnessFile())
+
 	return files
 }
 
@@ -41,5 +42,6 @@ func rejectReservedPaths(files []contracts.SourceFile) error {
 			return fmt.Errorf("%w: %s", ErrReservedWorkspacePath, file.Path)
 		}
 	}
+
 	return nil
 }

@@ -168,7 +168,11 @@ func executionRunResult(req contracts.RunRequest, execResult ExecutionResult, ti
 	if status != contracts.StatusOK {
 		runErr = execResult.Error
 		if runErr == nil {
-			runErr = &contracts.RunError{Code: string(status), Message: string(status), Retryable: false}
+			runErr = &contracts.RunError{
+				Code:      string(status),
+				Message:   string(status),
+				Retryable: false,
+			}
 		}
 	}
 
@@ -195,7 +199,9 @@ func executionRunResult(req contracts.RunRequest, execResult ExecutionResult, ti
 			CPUms:           sumCPUms(execResult.Cases),
 			MemoryPeakBytes: memoryPeak,
 		},
-		Logs:      contracts.ResultLogs{Truncated: execResult.LogsTruncated},
+		Logs: contracts.ResultLogs{
+			Truncated: execResult.LogsTruncated,
+		},
 		Cases:     cases,
 		Error:     runErr,
 		TraceID:   req.TraceID,
@@ -209,6 +215,7 @@ func sumCPUms(cases []ExecutionCaseResult) int {
 	for _, run := range cases {
 		total += run.CPUms
 	}
+
 	return total
 }
 
@@ -216,5 +223,6 @@ func sumCPUms(cases []ExecutionCaseResult) int {
 func RunResultFromExecution(req contracts.RunRequest, execResult ExecutionResult, timing ResultTimingInput, workerID string) contracts.RunResult {
 	result := rawRunResultFromExecution(req, execResult, timing, workerID)
 	result.DiagnosticsVisibility = contracts.DiagnosticsVisibilityForRequest(req)
+
 	return contracts.RedactDiagnostics(result)
 }

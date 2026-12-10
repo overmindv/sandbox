@@ -45,6 +45,7 @@ func newBoundedQueue(policy QueuePolicy) (*boundedQueue, error) {
 	if policy.MaxDepth <= 0 {
 		return nil, errors.New("queue max depth must be positive")
 	}
+
 	return &boundedQueue{
 		items:  make(chan queuedJob, policy.MaxDepth),
 		closed: make(chan struct{}),

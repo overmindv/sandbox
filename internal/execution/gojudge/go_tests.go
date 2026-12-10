@@ -57,17 +57,21 @@ func (e *Executor) executeCompiledGoTests(ctx context.Context, command execution
 	if result.Status == contracts.StatusCompileError {
 		result = withGoJudgeError(result, contracts.StatusRuntimeError, "go_test_error", "Go test exited with non-zero status", false)
 	}
+
 	return result, nil
 }
 
 func runGoTestPackages(ctx context.Context, client *Client, requestID string, cmd Command, packages []goTestPackage) (Result, error) {
-	result := Result{Status: StatusAccepted}
+	result := Result{
+		Status: StatusAccepted,
+	}
 	var stdout, stderr strings.Builder
 	stdoutLimit, stderrLimit := cmd.Files[1].Max, cmd.Files[2].Max
 	cpuLeft, wallLeft := cmd.CPULimit, cmd.ClockLimit
 	for _, pkg := range packages {
 		if cpuLeft <= 0 || wallLeft <= 0 {
 			result.Status = StatusTimeLimitExceeded
+
 			break
 		}
 		run := cmd
@@ -103,9 +107,11 @@ func runGoTestPackages(ctx context.Context, client *Client, requestID string, cm
 				continue
 			}
 		}
+
 		break
 	}
 	result.Files = map[string]string{stdoutName: stdout.String(), stderrName: stderr.String()}
+
 	return result, nil
 }
 
@@ -116,9 +122,14 @@ func runGoTestPackage(ctx context.Context, client *Client, requestID string, cmd
 	}
 	defer client.deleteArtifact(ctx, id)
 	cmd.CopyIn = maps.Clone(cmd.CopyIn)
-	cmd.CopyIn[gotestjob.RunBinaryName] = MemoryFile{FileID: id}
+	cmd.CopyIn[gotestjob.RunBinaryName] = MemoryFile{
+		FileID: id,
+	}
 	cmd.Args = []string{"/usr/local/bin/sandbox-go-test-run", pkg.Dir, pkg.ImportPath}
-	results, err := client.Run(ctx, Request{RequestID: requestID, Cmd: []Command{cmd}})
+	results, err := client.Run(ctx, Request{
+		RequestID: requestID,
+		Cmd:       []Command{cmd},
+	})
 	var httpErr HTTPError
 	if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound {
 		return Result{}, fmt.Errorf("%w: Go test binary unavailable in runner", ErrInfrastructure)
@@ -132,6 +143,7 @@ func runGoTestPackage(ctx context.Context, client *Client, requestID string, cmd
 	if results[0].Status == StatusNonzeroExitStatus && results[0].ExitStatus == 125 {
 		return Result{}, fmt.Errorf("%w: Go test launcher failed", ErrInfrastructure)
 	}
+
 	return results[0], nil
 }
 
@@ -139,5 +151,6 @@ func appendLimited(dst *strings.Builder, value string, limit int) bool {
 	left := max(0, limit-dst.Len())
 	truncated := len(value) > left
 	dst.WriteString(value[:min(len(value), left)])
+
 	return truncated
 }
