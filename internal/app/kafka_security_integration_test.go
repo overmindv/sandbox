@@ -48,9 +48,14 @@ func TestKafkaSecurityWorkerReconnect(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 			defer cancel()
 			broker := integrationKafkaBroker(t, "PLAINTEXT")
-			input := &kafkago.Writer{Addr: kafkago.TCP(broker), RequiredAcks: kafkago.RequireAll}
+			input := &kafkago.Writer{
+				Addr:         kafkago.TCP(broker),
+				RequiredAcks: kafkago.RequireAll,
+			}
 			output := kafkago.NewReader(kafkago.ReaderConfig{
-				Brokers: []string{broker}, Topic: cfg.Kafka.Topics.Results, Partition: 0,
+				Brokers:   []string{broker},
+				Topic:     cfg.Kafka.Topics.Results,
+				Partition: 0,
 			})
 			defer closeKafkaFixture(t, input, output)
 
@@ -63,7 +68,9 @@ func TestKafkaSecurityWorkerReconnect(t *testing.T) {
 					t.Fatal(err)
 				}
 				if err := input.WriteMessages(ctx, kafkago.Message{
-					Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: value,
+					Topic: cfg.Kafka.Topics.Requests,
+					Key:   []byte(req.SubmissionID),
+					Value: value,
 				}); err != nil {
 					t.Fatal(err)
 				}
@@ -132,7 +139,10 @@ func TestKafkaSecurityRejectsInvalidIdentity(t *testing.T) {
 			defer closeKafkaFixture(t, reader, writer)
 			ctx, cancel := context.WithTimeout(t.Context(), 2200*time.Millisecond)
 			defer cancel()
-			if err := writer.WriteMessages(ctx, kafka.Message{Topic: "bench.v1", Value: []byte("unexpected")}); err == nil {
+			if err := writer.WriteMessages(ctx, kafka.Message{
+				Topic: "bench.v1",
+				Value: []byte("unexpected"),
+			}); err == nil {
 				t.Error("broker accepted invalid TLS or SASL identity")
 			}
 		})
@@ -150,7 +160,11 @@ func BenchmarkKafkaPublishSecurity(b *testing.B) {
 				b.Fatal(err)
 			}
 			defer closeKafkaFixture(b, reader, writer)
-			message := kafka.Message{Topic: "bench.v1", Key: []byte("bench"), Value: make([]byte, 1024)}
+			message := kafka.Message{
+				Topic: "bench.v1",
+				Key:   []byte("bench"),
+				Value: make([]byte, 1024),
+			}
 			ctx := b.Context()
 			if err := writer.WriteMessages(ctx, message); err != nil {
 				b.Fatal(err)

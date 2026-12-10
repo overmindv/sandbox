@@ -17,8 +17,14 @@ func TestBuildsCPPCommand(t *testing.T) {
 	req := sampleRequest(CPPName, "solution.cpp")
 	req.Code.Entrypoint = "src/-main.cpp"
 	req.Code.Files[0].Path = req.Code.Entrypoint
-	req.Code.Files = append(req.Code.Files, contracts.SourceFile{Path: "src/helper.cpp", ContentB64: fixtureContent},
-		contracts.SourceFile{Path: "src/local.hpp", ContentB64: fixtureContent})
+	req.Code.Files = append(req.Code.Files, contracts.SourceFile{
+		Path:       "src/helper.cpp",
+		ContentB64: fixtureContent,
+	},
+		contracts.SourceFile{
+			Path:       "src/local.hpp",
+			ContentB64: fixtureContent,
+		})
 	req.Metadata = map[string]any{"CXXFLAGS": "-g"}
 	command, err := CPP17().BuildCommand(t.Context(), req, nativeLanguage(t, CPPName))
 	if err != nil {
@@ -34,8 +40,14 @@ func TestBuildsC17Command(t *testing.T) {
 
 	req := sampleRequest(CName, "-solution.c")
 	req.Code.Entrypoint = "-solution.c"
-	req.Code.Files = append(req.Code.Files, contracts.SourceFile{Path: "helper.c", ContentB64: fixtureContent},
-		contracts.SourceFile{Path: "helper.h", ContentB64: fixtureContent})
+	req.Code.Files = append(req.Code.Files, contracts.SourceFile{
+		Path:       "helper.c",
+		ContentB64: fixtureContent,
+	},
+		contracts.SourceFile{
+			Path:       "helper.h",
+			ContentB64: fixtureContent,
+		})
 	req.Metadata = map[string]any{"CFLAGS": "-g"}
 	command, err := C17().BuildCommand(t.Context(), req, nativeLanguage(t, CName))
 	if err != nil {
@@ -52,7 +64,10 @@ func TestBuildsSwiftCommand(t *testing.T) {
 	req := sampleRequest(SwiftName, "src/main.swift")
 	req.Language.Version = "6.4"
 	req.Code.Entrypoint = "src/main.swift"
-	req.Code.Files = append(req.Code.Files, contracts.SourceFile{Path: "-helper.swift", ContentB64: fixtureContent})
+	req.Code.Files = append(req.Code.Files, contracts.SourceFile{
+		Path:       "-helper.swift",
+		ContentB64: fixtureContent,
+	})
 	req.Metadata = map[string]any{"SWIFTFLAGS": "-v"}
 	command, err := Swift().BuildCommand(t.Context(), req, nativeLanguage(t, SwiftName))
 	if err != nil {
@@ -70,9 +85,18 @@ func TestSwiftRejectsNonSourceInput(t *testing.T) {
 		name string
 		file contracts.SourceFile
 	}{
-		{"package executable", contracts.SourceFile{Path: "helper.so", ContentB64: fixtureContent}},
-		{"response file", contracts.SourceFile{Path: "options.rsp", ContentB64: fixtureContent}},
-		{"invalid UTF-8", contracts.SourceFile{Path: "helper.swift", ContentB64: "/w=="}},
+		{"package executable", contracts.SourceFile{
+			Path:       "helper.so",
+			ContentB64: fixtureContent,
+		}},
+		{"response file", contracts.SourceFile{
+			Path:       "options.rsp",
+			ContentB64: fixtureContent,
+		}},
+		{"invalid UTF-8", contracts.SourceFile{
+			Path:       "helper.swift",
+			ContentB64: "/w==",
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := sampleRequest(SwiftName, "main.swift")
@@ -130,7 +154,10 @@ func TestC17RejectsCPPFiles(t *testing.T) {
 	t.Parallel()
 
 	req := sampleRequest(CName, "solution.c")
-	req.Code.Files = append(req.Code.Files, contracts.SourceFile{Path: "helper.cpp", ContentB64: fixtureContent})
+	req.Code.Files = append(req.Code.Files, contracts.SourceFile{
+		Path:       "helper.cpp",
+		ContentB64: fixtureContent,
+	})
 	if _, err := C17().BuildCommand(t.Context(), req, nativeLanguage(t, CName)); err == nil {
 		t.Error("C17 accepted a C++ source file")
 	}
@@ -148,18 +175,38 @@ func nativeLanguage(t *testing.T, id string) languages.ResolvedLanguage {
 			if language.Enabled || len(language.Versions) != 1 {
 				t.Fatal("compiled language must stay opt-in", id)
 			}
-			return languages.ResolvedLanguage{Version: language.Versions[0]}
+
+			return languages.ResolvedLanguage{
+				Version: language.Versions[0],
+			}
 		}
 	}
 	t.Fatal("compiled language is missing from the manifest", id)
+
 	return languages.ResolvedLanguage{}
 }
 
 func sampleRequest(id, path string) contracts.RunRequest {
 	return contracts.RunRequest{
-		Language:  contracts.LanguageSpec{ID: id, Version: "17"},
-		Code:      contracts.CodeSpec{Files: []contracts.SourceFile{{Path: path, ContentB64: fixtureContent}}},
-		Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"1", "2"}},
-		Limits:    contracts.Limits{CPUms: 500, Wallms: 1000, MemoryMB: 64, PIDs: 8},
+		Language: contracts.LanguageSpec{
+			ID:      id,
+			Version: "17",
+		},
+		Code: contracts.CodeSpec{
+			Files: []contracts.SourceFile{{
+				Path:       path,
+				ContentB64: fixtureContent,
+			}},
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{"1", "2"},
+		},
+		Limits: contracts.Limits{
+			CPUms:    500,
+			Wallms:   1000,
+			MemoryMB: 64,
+			PIDs:     8,
+		},
 	}
 }

@@ -18,20 +18,33 @@ func TestKafkaClientsUseSameSecurity(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	t.Cleanup(server.Close)
 	dir := t.TempDir()
-	certificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	certificate := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: server.Certificate().Raw,
+	})
 	key, err := x509.MarshalPKCS8PrivateKey(server.TLS.Certificates[0].PrivateKey)
 	if err != nil {
 		t.Fatal(err)
 	}
 	certFile := kafkaFixtureFile(t, dir, "certificate", certificate)
-	keyFile := kafkaFixtureFile(t, dir, "key", pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}))
+	keyFile := kafkaFixtureFile(t, dir, "key", pem.EncodeToMemory(&pem.Block{
+		Type:  "PRIVATE KEY",
+		Bytes: key,
+	}))
 	for _, tc := range []struct {
 		name     string
 		security config.KafkaSecurityConfig
 	}{
-		{"mtls", config.KafkaSecurityConfig{Protocol: config.KafkaSSL, CAFile: certFile, CertFile: certFile, KeyFile: keyFile}},
+		{"mtls", config.KafkaSecurityConfig{
+			Protocol: config.KafkaSSL,
+			CAFile:   certFile,
+			CertFile: certFile,
+			KeyFile:  keyFile,
+		}},
 		{"scram", config.KafkaSecurityConfig{
-			Protocol: config.KafkaSASLSSL, Mechanism: config.KafkaSCRAM512, CAFile: certFile,
+			Protocol:     config.KafkaSASLSSL,
+			Mechanism:    config.KafkaSCRAM512,
+			CAFile:       certFile,
 			UsernameFile: kafkaFixtureFile(t, dir, "user", []byte("sandbox\r\n")),
 			PasswordFile: kafkaFixtureFile(t, dir, "password", []byte(" test-value \n")),
 		}},
@@ -77,14 +90,21 @@ func TestKafkaSecurityRejectsUnreadableOrInvalidFiles(t *testing.T) {
 	large := kafkaFixtureFile(t, dir, "oversized", []byte(strings.Repeat("x", maxKafkaPEMBytes+1)))
 	for _, file := range []string{bad, large, dir, filepath.Join(dir, "missing")} {
 		cfg := config.KafkaSecurityConfig{
-			Protocol: config.KafkaSSL, CAFile: file, CertFile: bad, KeyFile: bad,
+			Protocol: config.KafkaSSL,
+			CAFile:   file,
+			CertFile: bad,
+			KeyFile:  bad,
 		}
 		_, err := newConnectionSecurity(cfg)
 		if err == nil || strings.Contains(err.Error(), marker) || strings.Contains(err.Error(), dir) {
 			t.Error("invalid or sensitive CA input was not rejected safely")
 		}
 	}
-	cfg := config.KafkaSecurityConfig{Protocol: config.KafkaSSL, CertFile: bad, KeyFile: bad}
+	cfg := config.KafkaSecurityConfig{
+		Protocol: config.KafkaSSL,
+		CertFile: bad,
+		KeyFile:  bad,
+	}
 	if _, err := newConnectionSecurity(cfg); err == nil || strings.Contains(err.Error(), marker) {
 		t.Error("invalid client certificate/key pair was not rejected safely")
 	}
@@ -105,5 +125,6 @@ func kafkaFixtureFile(t *testing.T, dir, name string, data []byte) string {
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	return path
 }

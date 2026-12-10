@@ -68,6 +68,7 @@ func TestDispatcherProcessesJobsAndTracksMetrics(t *testing.T) {
 	var handled atomic.Int64
 	dispatcher := newTestDispatcher(t, schedulerTestConfig(), JobHandlerFunc(func(ctx context.Context, job Job) (any, error) {
 		handled.Add(1)
+
 		return "ok", nil
 	}))
 	startDispatcher(t, ctx, dispatcher)
@@ -116,13 +117,19 @@ func TestDispatcherEnforcesQueueFullPolicy(t *testing.T) {
 		default:
 		}
 		<-block
+
 		return nil, nil
 	}))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDispatcher(t, ctx, dispatcher)
 
-	if _, err := dispatcher.Submit(ctx, Job{ID: "job-1", AttemptID: "attempt-1", LanguageID: "python", CreatedAt: fixedSchedulerTime()}); err != nil {
+	if _, err := dispatcher.Submit(ctx, Job{
+		ID:         "job-1",
+		AttemptID:  "attempt-1",
+		LanguageID: "python",
+		CreatedAt:  fixedSchedulerTime(),
+	}); err != nil {
 		t.Errorf("submit job-1: %v", err)
 	}
 	select {
@@ -130,10 +137,20 @@ func TestDispatcherEnforcesQueueFullPolicy(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Error("expected job-1 to start")
 	}
-	if _, err := dispatcher.Submit(ctx, Job{ID: "job-2", AttemptID: "attempt-2", LanguageID: "python", CreatedAt: fixedSchedulerTime()}); err != nil {
+	if _, err := dispatcher.Submit(ctx, Job{
+		ID:         "job-2",
+		AttemptID:  "attempt-2",
+		LanguageID: "python",
+		CreatedAt:  fixedSchedulerTime(),
+	}); err != nil {
 		t.Errorf("submit job-2: %v", err)
 	}
-	if _, err := dispatcher.Submit(ctx, Job{ID: "job-3", AttemptID: "attempt-3", LanguageID: "python", CreatedAt: fixedSchedulerTime()}); !errors.Is(err, ErrQueueFull) {
+	if _, err := dispatcher.Submit(ctx, Job{
+		ID:         "job-3",
+		AttemptID:  "attempt-3",
+		LanguageID: "python",
+		CreatedAt:  fixedSchedulerTime(),
+	}); !errors.Is(err, ErrQueueFull) {
 		t.Errorf("expected queue full, got %v", err)
 	}
 
@@ -146,6 +163,7 @@ func TestDispatcherAppliesJobTimeout(t *testing.T) {
 
 	dispatcher := newTestDispatcher(t, cfg, JobHandlerFunc(func(ctx context.Context, job Job) (any, error) {
 		<-ctx.Done()
+
 		return nil, ctx.Err()
 	}))
 	ctx, cancel := context.WithCancel(context.Background())
@@ -173,6 +191,7 @@ func TestDispatcherTimeoutReturnsWhenHandlerIgnoresContext(t *testing.T) {
 	release := make(chan struct{})
 	dispatcher := newTestDispatcher(t, cfg, JobHandlerFunc(func(ctx context.Context, job Job) (any, error) {
 		<-release
+
 		return nil, nil
 	}))
 	ctx, cancel := context.WithCancel(context.Background())
@@ -202,17 +221,28 @@ func TestDispatcherRespectsPerLanguageConcurrency(t *testing.T) {
 	dispatcher := newTestDispatcher(t, cfg, JobHandlerFunc(func(ctx context.Context, job Job) (any, error) {
 		started <- job.ID
 		<-release
+
 		return nil, nil
 	}))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDispatcher(t, ctx, dispatcher)
 
-	first, err := dispatcher.Submit(ctx, Job{ID: "job-1", AttemptID: "attempt-1", LanguageID: "python", CreatedAt: fixedSchedulerTime()})
+	first, err := dispatcher.Submit(ctx, Job{
+		ID:         "job-1",
+		AttemptID:  "attempt-1",
+		LanguageID: "python",
+		CreatedAt:  fixedSchedulerTime(),
+	})
 	if err != nil {
 		t.Errorf("submit first: %v", err)
 	}
-	second, err := dispatcher.Submit(ctx, Job{ID: "job-2", AttemptID: "attempt-2", LanguageID: "python", CreatedAt: fixedSchedulerTime()})
+	second, err := dispatcher.Submit(ctx, Job{
+		ID:         "job-2",
+		AttemptID:  "attempt-2",
+		LanguageID: "python",
+		CreatedAt:  fixedSchedulerTime(),
+	})
 	if err != nil {
 		t.Errorf("submit second: %v", err)
 	}
@@ -243,6 +273,7 @@ func newTestDispatcher(t *testing.T, cfg config.SchedulerConfig, handler JobHand
 	}
 	dispatcher.now = fixedSchedulerTime
 	dispatcher.admission.Now = fixedSchedulerTime
+
 	return dispatcher
 }
 
@@ -265,9 +296,11 @@ func waitReceipt(t *testing.T, receipt JobReceipt) JobResult {
 		if result.Error != nil {
 			t.Errorf("job %s failed: %v", result.JobID, result.Error)
 		}
+
 		return result
 	case <-time.After(time.Second):
 		t.Errorf("timed out waiting for job %s", receipt.JobID)
+
 		return JobResult{}
 	}
 }
@@ -313,6 +346,7 @@ func TestCanceledQueuedJobNeverStarts(t *testing.T) {
 			close(started)
 			<-release
 		}
+
 		return nil, nil
 	}))
 	startDispatcher(t, context.Background(), d)
@@ -342,6 +376,7 @@ func TestRunningJobReceivesCallerCancellation(t *testing.T) {
 		close(started)
 		<-ctx.Done()
 		close(stopped)
+
 		return nil, ctx.Err()
 	}))
 	startDispatcher(t, context.Background(), d)

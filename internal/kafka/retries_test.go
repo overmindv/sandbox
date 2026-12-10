@@ -65,6 +65,7 @@ func TestRetryHeadersRoundTrip(t *testing.T) {
 	parsed, ok := RetryNotBefore(headers)
 	if !ok {
 		t.Error("expected retry not-before header to parse")
+
 		return
 	}
 	if !parsed.Equal(notBefore) {

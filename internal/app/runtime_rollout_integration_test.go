@@ -51,8 +51,11 @@ func TestKafkaWorkerDrainKeepsRuntimeRelease(t *testing.T) {
 	cfg.Kafka.GroupID = id
 	cfg.Kafka.Consumer.AutoOffsetReset = "earliest"
 	cfg.Kafka.Topics = config.KafkaTopics{
-		Requests: id + ".requests", Retry: id + ".retry", Events: id + ".events",
-		Results: id + ".results", DeadLetter: id + ".deadletter",
+		Requests:   id + ".requests",
+		Retry:      id + ".retry",
+		Events:     id + ".events",
+		Results:    id + ".results",
+		DeadLetter: id + ".deadletter",
 	}
 	cfg.Scheduler.MaxInFlight = 16
 	cfg.Scheduler.MaxInFlightPerLanguage = map[string]int{"python": 16}
@@ -61,8 +64,14 @@ func TestKafkaWorkerDrainKeepsRuntimeRelease(t *testing.T) {
 	cfg.Storage.Type, cfg.Storage.Postgres.DSN = "postgres", dsn
 	createDrainTopics(t, ctx, broker, cfg.Kafka.Topics)
 
-	input := &kafkago.Writer{Addr: kafkago.TCP(broker), RequiredAcks: kafkago.RequireAll}
-	output := kafkago.NewReader(kafkago.ReaderConfig{Brokers: []string{broker}, Topic: cfg.Kafka.Topics.Results})
+	input := &kafkago.Writer{
+		Addr:         kafkago.TCP(broker),
+		RequiredAcks: kafkago.RequireAll,
+	}
+	output := kafkago.NewReader(kafkago.ReaderConfig{
+		Brokers: []string{broker},
+		Topic:   cfg.Kafka.Topics.Results,
+	})
 	defer closeKafkaFixture(t, input, output)
 
 	attempts := make([]string, 0, 3)
@@ -77,7 +86,11 @@ func TestKafkaWorkerDrainKeepsRuntimeRelease(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := input.WriteMessages(ctx, kafkago.Message{Topic: cfg.Kafka.Topics.Requests, Key: []byte(req.SubmissionID), Value: value}); err != nil {
+		if err := input.WriteMessages(ctx, kafkago.Message{
+			Topic: cfg.Kafka.Topics.Requests,
+			Key:   []byte(req.SubmissionID),
+			Value: value,
+		}); err != nil {
 			t.Fatal(err)
 		}
 		attempts = append(attempts, req.AttemptID)
@@ -86,7 +99,10 @@ func TestKafkaWorkerDrainKeepsRuntimeRelease(t *testing.T) {
 	forwarded := make(chan struct{})
 	proxy := httptest.NewServer(trackRuntimeRequest(oldURL, forwarded))
 	defer proxy.Close()
-	old, err := gojudge.NewExecutor(config.GoJudgeClient{BaseURL: proxy.URL, RequestTimeoutMS: 6000})
+	old, err := gojudge.NewExecutor(config.GoJudgeClient{
+		BaseURL:          proxy.URL,
+		RequestTimeoutMS: 6000,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +124,10 @@ func TestKafkaWorkerDrainKeepsRuntimeRelease(t *testing.T) {
 	assertVersionResult(t, first, cfg.App.WorkerID, "3.13.5")
 
 	cfg.App.WorkerID = id + "-new"
-	nextRuntime, err := gojudge.NewExecutor(config.GoJudgeClient{BaseURL: newURL.String(), RequestTimeoutMS: 6000})
+	nextRuntime, err := gojudge.NewExecutor(config.GoJudgeClient{
+		BaseURL:          newURL.String(),
+		RequestTimeoutMS: 6000,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,11 +195,13 @@ func trackRuntimeRequest(endpoint *url.URL, forwarded chan struct{}) http.Handle
 	proxy := httputil.NewSingleHostReverseProxy(endpoint)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && r.URL.Path == "/run" {
-			trace := &httptrace.ClientTrace{WroteRequest: func(info httptrace.WroteRequestInfo) {
-				if info.Err == nil {
-					once.Do(func() { close(forwarded) })
-				}
-			}}
+			trace := &httptrace.ClientTrace{
+				WroteRequest: func(info httptrace.WroteRequestInfo) {
+					if info.Err == nil {
+						once.Do(func() { close(forwarded) })
+					}
+				},
+			}
 			r = r.WithContext(httptrace.WithClientTrace(r.Context(), trace))
 		}
 		proxy.ServeHTTP(w, r)

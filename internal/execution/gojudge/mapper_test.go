@@ -47,8 +47,12 @@ func TestExecutionResultFromResponseMapsGoJudgeStatuses(t *testing.T) {
 			name: "nonzero go test failure",
 			commandFunc: func(command execution.ExecutionCommand) execution.ExecutionCommand {
 				command.Adapter = "go"
-				command.Language = contracts.LanguageSpec{ID: "go", Version: "1.26"}
+				command.Language = contracts.LanguageSpec{
+					ID:      "go",
+					Version: "1.26",
+				}
 				command.TestMode = contracts.TestModeGoTest
+
 				return command
 			},
 			response: Result{
@@ -65,44 +69,66 @@ func TestExecutionResultFromResponseMapsGoJudgeStatuses(t *testing.T) {
 			wantStatus: contracts.StatusFailed,
 		},
 		{
-			name:       "time limit",
-			response:   Result{Status: StatusTimeLimitExceeded, ExitStatus: 9},
+			name: "time limit",
+			response: Result{
+				Status:     StatusTimeLimitExceeded,
+				ExitStatus: 9,
+			},
 			wantStatus: contracts.StatusTimeLimitExceeded,
 			wantCode:   "tle",
 		},
 		{
-			name:       "memory limit",
-			response:   Result{Status: StatusMemoryLimitExceeded},
+			name: "memory limit",
+			response: Result{
+				Status: StatusMemoryLimitExceeded,
+			},
 			wantStatus: contracts.StatusMemoryLimitExceeded,
 			wantCode:   "mle",
 		},
 		{
-			name:       "output limit",
-			response:   Result{Status: StatusOutputLimitExceeded},
+			name: "output limit",
+			response: Result{
+				Status: StatusOutputLimitExceeded,
+			},
 			wantStatus: contracts.StatusOutputLimitExceeded,
 			wantCode:   "ole",
 		},
 		{
-			name:       "file error",
-			response:   Result{Status: StatusFileError, FileError: []FileError{{Name: "solution.py", Type: "CopyInOpenFile"}}},
+			name: "file error",
+			response: Result{
+				Status: StatusFileError,
+				FileError: []FileError{{
+					Name: "solution.py",
+					Type: "CopyInOpenFile",
+				}},
+			},
 			wantStatus: contracts.StatusInternalError,
 			wantCode:   "gojudge_file_error",
 		},
 		{
-			name:       "nonzero without report",
-			response:   Result{Status: StatusNonzeroExitStatus, ExitStatus: 2},
+			name: "nonzero without report",
+			response: Result{
+				Status:     StatusNonzeroExitStatus,
+				ExitStatus: 2,
+			},
 			wantStatus: contracts.StatusRuntimeError,
 			wantCode:   "runtime_error",
 		},
 		{
-			name:       "signalled",
-			response:   Result{Status: StatusSignalled, ExitStatus: 11},
+			name: "signalled",
+			response: Result{
+				Status:     StatusSignalled,
+				ExitStatus: 11,
+			},
 			wantStatus: contracts.StatusRuntimeError,
 			wantCode:   "signalled",
 		},
 		{
-			name:       "internal",
-			response:   Result{Status: StatusInternalError, Error: "container failed"},
+			name: "internal",
+			response: Result{
+				Status: StatusInternalError,
+				Error:  "container failed",
+			},
 			wantStatus: contracts.StatusInternalError,
 			wantCode:   "gojudge_internal_error",
 		},
@@ -134,7 +160,9 @@ func TestValidateResponseRequiresSingleResult(t *testing.T) {
 	if err := ValidateResponse([]Result{{}, {}}); err == nil {
 		t.Error("expected multi-result response error")
 	}
-	if err := ValidateResponse([]Result{{Status: StatusAccepted}}); err != nil {
+	if err := ValidateResponse([]Result{{
+		Status: StatusAccepted,
+	}}); err != nil {
 		t.Errorf("expected single response to pass: %v", err)
 	}
 }

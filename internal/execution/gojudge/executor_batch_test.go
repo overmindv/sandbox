@@ -19,11 +19,34 @@ func TestExecutorValidatesExecutionResultCardinality(t *testing.T) {
 		count     int
 		wantError bool
 	}{
-		{name: "all three input results are preserved", execution: true, count: 3},
-		{name: "missing batch results", execution: true, count: 0, wantError: true},
-		{name: "incomplete batch", execution: true, count: 1, wantError: true},
-		{name: "extra batch result", execution: true, count: 4, wantError: true},
-		{name: "legacy single command still rejects multiple results", count: 3, wantError: true},
+		{
+			name:      "all three input results are preserved",
+			execution: true,
+			count:     3,
+		},
+		{
+			name:      "missing batch results",
+			execution: true,
+			count:     0,
+			wantError: true,
+		},
+		{
+			name:      "incomplete batch",
+			execution: true,
+			count:     1,
+			wantError: true,
+		},
+		{
+			name:      "extra batch result",
+			execution: true,
+			count:     4,
+			wantError: true,
+		},
+		{
+			name:      "legacy single command still rejects multiple results",
+			count:     3,
+			wantError: true,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +54,7 @@ func TestExecutorValidatesExecutionResultCardinality(t *testing.T) {
 				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 					t.Errorf("decode request: %v", err)
 					w.WriteHeader(http.StatusBadRequest)
+
 					return
 				}
 				wantCommands := 1
@@ -43,12 +67,18 @@ func TestExecutorValidatesExecutionResultCardinality(t *testing.T) {
 				outputs := []string{"1\n", "2\n", "1\n", "extra\n"}
 				results := make([]Result, tt.count)
 				for i := range results {
-					results[i] = Result{Status: StatusAccepted, Files: map[string]string{"stdout": outputs[i]}}
+					results[i] = Result{
+						Status: StatusAccepted,
+						Files:  map[string]string{"stdout": outputs[i]},
+					}
 				}
 				_ = json.NewEncoder(w).Encode(results)
 			}))
 			defer server.Close()
-			executor, err := NewExecutor(config.GoJudgeClient{BaseURL: server.URL, RequestTimeoutMS: 1000})
+			executor, err := NewExecutor(config.GoJudgeClient{
+				BaseURL:          server.URL,
+				RequestTimeoutMS: 1000,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -65,6 +95,7 @@ func TestExecutorValidatesExecutionResultCardinality(t *testing.T) {
 				if err != nil || result.Status != contracts.StatusInvalidRequest || result.Error.Code != "checker_error" {
 					t.Fatalf("expected checker_error: %+v %v", result, err)
 				}
+
 				return
 			}
 			if err != nil {
@@ -94,7 +125,10 @@ func TestProtocolCorruptionNeverPasses(t *testing.T) {
 		`[{"status":"Accepted","exitStatus":0,"files":{"stdout":""}}] {}`,
 	} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(payload)) }))
-		executor, err := NewExecutor(config.GoJudgeClient{BaseURL: server.URL, RequestTimeoutMS: 1000})
+		executor, err := NewExecutor(config.GoJudgeClient{
+			BaseURL:          server.URL,
+			RequestTimeoutMS: 1000,
+		})
 		if err != nil {
 			t.Fatal(err)
 		}

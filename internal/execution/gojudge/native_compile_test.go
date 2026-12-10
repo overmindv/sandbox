@@ -37,6 +37,7 @@ func TestCPPCompilerAndRunnerReceiveOnlyTheirInputs(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil || len(request.Cmd) != 1 {
 				t.Error("invalid compile request", err)
 				http.Error(w, "invalid request", http.StatusBadRequest)
+
 				return
 			}
 			cmd := request.Cmd[0]
@@ -69,7 +70,10 @@ func TestCPPCompilerAndRunnerReceiveOnlyTheirInputs(t *testing.T) {
 		}
 	}))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL, CompilerURL: compiler.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL:     runner.URL,
+		CompilerURL: compiler.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,6 +89,7 @@ func checkCPPCases(t *testing.T, r *http.Request, command execution.ExecutionCom
 	var request Request
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || len(request.Cmd) != len(command.Inputs) {
 		t.Error("invalid execution request", err)
+
 		return
 	}
 	for i, cmd := range request.Cmd {
@@ -106,7 +111,9 @@ func TestNativeRequiresSeparateCompiler(t *testing.T) {
 		t.Error("native compilation must not fall back to the runtime endpoint")
 	}))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL: runner.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,16 +139,38 @@ type nativeScenario struct {
 
 func TestLiveGoJudgeCPP(t *testing.T) {
 	runLiveNative(t, "SANDBOX_GOJUDGE_CPP_INTEGRATION", native.CPP17(), []nativeScenario{
-		{name: "accepted", files: cppFiles(cppSource), status: contracts.StatusOK, output: []string{"2\n", "4\n"}},
-		{name: "wrong output", files: cppFiles(`#include <cstdio>
-int main() { std::puts("0"); }`), status: contracts.StatusOK, output: []string{"0\n", "0\n"}},
-		{name: "syntax error", files: cppFiles("int main( {"), status: contracts.StatusCompileError},
-		{name: "wall limit", files: cppFiles(`#include <thread>
+		{
+			name:   "accepted",
+			files:  cppFiles(cppSource),
+			status: contracts.StatusOK,
+			output: []string{"2\n", "4\n"},
+		},
+		{
+			name: "wrong output",
+			files: cppFiles(`#include <cstdio>
+int main() { std::puts("0"); }`),
+			status: contracts.StatusOK,
+			output: []string{"0\n", "0\n"},
+		},
+		{
+			name:   "syntax error",
+			files:  cppFiles("int main( {"),
+			status: contracts.StatusCompileError,
+		},
+		{
+			name: "wall limit",
+			files: cppFiles(`#include <thread>
 int main() { std::this_thread::sleep_for(std::chrono::milliseconds(300)); }`),
-			status: contracts.StatusTimeLimitExceeded, limit: func(c *execution.ExecutionCommand) { c.RuntimeLimits.WallMS = 80 }},
-		{name: "output limit", files: cppFiles(`#include <cstdio>
+			status: contracts.StatusTimeLimitExceeded,
+			limit:  func(c *execution.ExecutionCommand) { c.RuntimeLimits.WallMS = 80 },
+		},
+		{
+			name: "output limit",
+			files: cppFiles(`#include <cstdio>
 int main() { std::puts("01234567890123456789"); }`),
-			status: contracts.StatusOutputLimitExceeded, limit: func(c *execution.ExecutionCommand) { c.RuntimeLimits.StdoutBytes = 8 }},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(c *execution.ExecutionCommand) { c.RuntimeLimits.StdoutBytes = 8 },
+		},
 	})
 }
 
@@ -165,17 +194,35 @@ int score(int n) { return n + (int)sqrt((double)n); }`),
 		return []contracts.SourceFile{nativeSource("solution.c", source)}
 	}
 	runLiveNative(t, "SANDBOX_GOJUDGE_CPP_INTEGRATION", native.C17(), []nativeScenario{
-		{name: "accepted multi-file", files: multiFile, status: contracts.StatusOK, output: []string{"2\n", "3\n"}},
-		{name: "syntax error", files: cFiles("int main( {"), status: contracts.StatusCompileError},
-		{name: "wall limit", files: cFiles(`#define _POSIX_C_SOURCE 200809L
+		{
+			name:   "accepted multi-file",
+			files:  multiFile,
+			status: contracts.StatusOK,
+			output: []string{"2\n", "3\n"},
+		},
+		{
+			name:   "syntax error",
+			files:  cFiles("int main( {"),
+			status: contracts.StatusCompileError,
+		},
+		{
+			name: "wall limit",
+			files: cFiles(`#define _POSIX_C_SOURCE 200809L
 #include <time.h>
 int main(void) {
     struct timespec delay = {0, 300000000};
     nanosleep(&delay, NULL);
-}`), status: contracts.StatusTimeLimitExceeded, limit: func(c *execution.ExecutionCommand) { c.RuntimeLimits.WallMS = 80 }},
-		{name: "output limit", files: cFiles(`#include <stdio.h>
+}`),
+			status: contracts.StatusTimeLimitExceeded,
+			limit:  func(c *execution.ExecutionCommand) { c.RuntimeLimits.WallMS = 80 },
+		},
+		{
+			name: "output limit",
+			files: cFiles(`#include <stdio.h>
 int main(void) { puts("01234567890123456789"); }`),
-			status: contracts.StatusOutputLimitExceeded, limit: func(c *execution.ExecutionCommand) { c.RuntimeLimits.StdoutBytes = 8 }},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(c *execution.ExecutionCommand) { c.RuntimeLimits.StdoutBytes = 8 },
+		},
 	})
 }
 
@@ -193,12 +240,29 @@ if FileManager.default.fileExists(atPath: "main.swift") {
 		return []contracts.SourceFile{nativeSource("main.swift", source)}
 	}
 	runLiveNative(t, "SANDBOX_GOJUDGE_SWIFT_INTEGRATION", native.Swift(), []nativeScenario{
-		{name: "accepted multi-file", files: multiFile, status: contracts.StatusOK, output: []string{"2\n", "4\n"}},
-		{name: "syntax error", files: swiftFiles("let n: = 0"), status: contracts.StatusCompileError},
-		{name: "wall limit", files: swiftFiles("import Glibc\nusleep(300_000)"),
-			status: contracts.StatusTimeLimitExceeded, limit: func(c *execution.ExecutionCommand) { c.RuntimeLimits.WallMS = 80 }},
-		{name: "output limit", files: swiftFiles(`print(String(repeating: "0", count: 20))`),
-			status: contracts.StatusOutputLimitExceeded, limit: func(c *execution.ExecutionCommand) { c.RuntimeLimits.StdoutBytes = 8 }},
+		{
+			name:   "accepted multi-file",
+			files:  multiFile,
+			status: contracts.StatusOK,
+			output: []string{"2\n", "4\n"},
+		},
+		{
+			name:   "syntax error",
+			files:  swiftFiles("let n: = 0"),
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "wall limit",
+			files:  swiftFiles("import Glibc\nusleep(300_000)"),
+			status: contracts.StatusTimeLimitExceeded,
+			limit:  func(c *execution.ExecutionCommand) { c.RuntimeLimits.WallMS = 80 },
+		},
+		{
+			name:   "output limit",
+			files:  swiftFiles(`print(String(repeating: "0", count: 20))`),
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(c *execution.ExecutionCommand) { c.RuntimeLimits.StdoutBytes = 8 },
+		},
 	})
 }
 
@@ -278,7 +342,10 @@ func cppFiles(source string) []contracts.SourceFile {
 }
 
 func nativeSource(name, content string) contracts.SourceFile {
-	return contracts.SourceFile{Path: name, ContentB64: base64.StdEncoding.EncodeToString([]byte(content))}
+	return contracts.SourceFile{
+		Path:       name,
+		ContentB64: base64.StdEncoding.EncodeToString([]byte(content)),
+	}
 }
 
 func nativeCommand(t *testing.T, adapter native.Adapter, files ...contracts.SourceFile) execution.ExecutionCommand {
@@ -294,18 +361,37 @@ func nativeCommand(t *testing.T, adapter native.Adapter, files ...contracts.Sour
 		}
 		req := contracts.RunRequest{
 			AttemptID: adapter.Name() + "-fixture",
-			Language:  contracts.LanguageSpec{ID: adapter.Name(), Version: language.Versions[0].Version},
-			Code:      contracts.CodeSpec{Files: files},
-			Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"1", "2"}},
-			Limits: contracts.Limits{CPUms: 60, Wallms: 500, MemoryMB: 64, PIDs: 8,
-				StdoutBytes: 1024, StderrBytes: 1024, WorkspaceBytes: 5 << 20},
+			Language: contracts.LanguageSpec{
+				ID:      adapter.Name(),
+				Version: language.Versions[0].Version,
+			},
+			Code: contracts.CodeSpec{
+				Files: files,
+			},
+			Execution: &contracts.ExecutionSpec{
+				Mode:   contracts.ExecutionMode,
+				Inputs: []string{"1", "2"},
+			},
+			Limits: contracts.Limits{
+				CPUms:          60,
+				Wallms:         500,
+				MemoryMB:       64,
+				PIDs:           8,
+				StdoutBytes:    1024,
+				StderrBytes:    1024,
+				WorkspaceBytes: 5 << 20,
+			},
 		}
-		cmd, err := adapter.BuildCommand(t.Context(), req, languages.ResolvedLanguage{Version: language.Versions[0]})
+		cmd, err := adapter.BuildCommand(t.Context(), req, languages.ResolvedLanguage{
+			Version: language.Versions[0],
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		return cmd
 	}
 	t.Fatal("compiled language is missing from the manifest", adapter.Name())
+
 	return execution.ExecutionCommand{}
 }

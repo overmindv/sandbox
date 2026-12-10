@@ -8,10 +8,23 @@ import (
 
 func TestResultContextOptIn(t *testing.T) {
 	for _, withCases := range []bool{false, true} {
-		req := contracts.RunRequest{Execution: &contracts.ExecutionSpec{Mode: "execution", Inputs: []string{"hello"}}, Metadata: map[string]any{"task_version_id": "55555555-5555-4555-8555-555555555555"}}
-		result := ExecutionResult{Status: contracts.StatusInternalError}
+		req := contracts.RunRequest{
+			Execution: &contracts.ExecutionSpec{
+				Mode:   "execution",
+				Inputs: []string{"hello"},
+			},
+			Metadata: map[string]any{"task_version_id": "55555555-5555-4555-8555-555555555555"},
+		}
+		result := ExecutionResult{
+			Status: contracts.StatusInternalError,
+		}
 		if withCases {
-			result = ExecutionResult{Status: contracts.StatusOK, Cases: []ExecutionCaseResult{{Status: contracts.StatusOK}}}
+			result = ExecutionResult{
+				Status: contracts.StatusOK,
+				Cases: []ExecutionCaseResult{{
+					Status: contracts.StatusOK,
+				}},
+			}
 		}
 		payload, _ := json.Marshal(RunResultFromExecution(req, result, ResultTimingInput{}, "worker"))
 		var wire map[string]any

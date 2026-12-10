@@ -48,7 +48,10 @@ func runLiveNativeWorker(t *testing.T, id, filename, source string) {
 	cfg.Observability.MetricsEnabled = false
 
 	req := validPipelineExecutionRunRequest()
-	req.Language = contracts.LanguageSpec{ID: id, Version: "17"}
+	req.Language = contracts.LanguageSpec{
+		ID:      id,
+		Version: "17",
+	}
 	req.Code.Entrypoint = filename
 	req.Code.Files = []contracts.SourceFile{{
 		Path:       filename,
@@ -85,5 +88,6 @@ func enabledCompiledManifest(t *testing.T, id string) string {
 	if err := os.WriteFile(name, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	return name
 }

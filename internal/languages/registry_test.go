@@ -19,6 +19,7 @@ func TestLoadManifestFromConfigFile(t *testing.T) {
 	manifest, err := languages.LoadManifest("configs/languages.yaml")
 	if err != nil {
 		t.Errorf("load manifest: %v", err)
+
 		return
 	}
 
@@ -42,6 +43,7 @@ func TestRegistryBuildsPythonCommandFromManifest(t *testing.T) {
 	command, err := registry.BuildCommand(context.Background(), validLanguageRunRequest())
 	if err != nil {
 		t.Errorf("build command: %v", err)
+
 		return
 	}
 
@@ -75,7 +77,10 @@ func TestRegistryBuildsGoCommandFromManifest(t *testing.T) {
 	}
 
 	req := validLanguageRunRequest()
-	req.Language = contracts.LanguageSpec{ID: "go", Version: "1.26"}
+	req.Language = contracts.LanguageSpec{
+		ID:      "go",
+		Version: "1.26",
+	}
 	req.Code = contracts.CodeSpec{
 		Entrypoint: "solution.go",
 		Files: []contracts.SourceFile{
@@ -100,6 +105,7 @@ func TestRegistryBuildsGoCommandFromManifest(t *testing.T) {
 	command, err := registry.BuildCommand(context.Background(), req)
 	if err != nil {
 		t.Errorf("build Go command: %v", err)
+
 		return
 	}
 
@@ -115,11 +121,13 @@ func TestRegistryBuildsGoCommandFromManifest(t *testing.T) {
 	wantArgv := []string{"/usr/local/go/bin/go", "test", "-json", "-p", "1", "./..."}
 	if len(command.Argv) != len(wantArgv) {
 		t.Errorf("expected Go argv %#v, got %#v", wantArgv, command.Argv)
+
 		return
 	}
 	for i := range wantArgv {
 		if command.Argv[i] != wantArgv[i] {
 			t.Errorf("expected Go argv %#v, got %#v", wantArgv, command.Argv)
+
 			return
 		}
 	}
@@ -144,7 +152,10 @@ func TestRegistryRejectsDisabledLanguage(t *testing.T) {
 	}
 
 	req := validLanguageRunRequest()
-	req.Language = contracts.LanguageSpec{ID: "javascript", Version: "22"}
+	req.Language = contracts.LanguageSpec{
+		ID:      "javascript",
+		Version: "22",
+	}
 	req.Tests.Mode = contracts.TestMode("node")
 
 	_, err := registry.BuildCommand(context.Background(), req)
@@ -225,13 +236,16 @@ func testRegistry(t *testing.T) *languages.Registry {
 	manifest, err := languages.LoadManifest("configs/languages.yaml")
 	if err != nil {
 		t.Errorf("load manifest: %v", err)
+
 		return nil
 	}
 	registry, err := languages.NewRegistry(manifest, python.NewAdapter(), golang.NewAdapter())
 	if err != nil {
 		t.Errorf("new registry: %v", err)
+
 		return nil
 	}
+
 	return registry
 }
 
@@ -285,6 +299,7 @@ func testManifestWithSecretEnvironment(t *testing.T) config.LanguageRegistryConf
 	manifest, err := languages.LoadManifest("configs/languages.yaml")
 	if err != nil {
 		t.Errorf("load manifest: %v", err)
+
 		return config.LanguageRegistryConfig{}
 	}
 	if len(manifest.Languages) == 0 || len(manifest.Languages[0].Versions) == 0 {
@@ -294,6 +309,7 @@ func testManifestWithSecretEnvironment(t *testing.T) config.LanguageRegistryConf
 		manifest.Languages[0].Versions[0].Execution.Environment = map[string]string{}
 	}
 	manifest.Languages[0].Versions[0].Execution.Environment["AWS_SECRET_ACCESS_KEY"] = "leak"
+
 	return manifest
 }
 
@@ -307,5 +323,6 @@ func containsCommandFile(files []execution.ExecutionFile, path string, kind exec
 			return true
 		}
 	}
+
 	return false
 }

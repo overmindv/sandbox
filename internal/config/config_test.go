@@ -59,7 +59,11 @@ func TestLoadAppliesEnvOverrides(t *testing.T) {
 	if cfg.Executor.GoJudge.CompilerURL != "https://compiler.test" {
 		t.Error("go-judge compiler URL did not come from the environment")
 	}
-	wantTLS := GoJudgeTLS{CAFile: "/tls/runner-ca.pem", CertFile: "/tls/worker.pem", KeyFile: "/tls/worker-key.pem"}
+	wantTLS := GoJudgeTLS{
+		CAFile:   "/tls/runner-ca.pem",
+		CertFile: "/tls/worker.pem",
+		KeyFile:  "/tls/worker-key.pem",
+	}
 	if cfg.Executor.GoJudge.TLS != wantTLS {
 		t.Error("go-judge TLS paths did not come from the environment")
 	}
@@ -125,6 +129,7 @@ func TestLoadLimitsConfig(t *testing.T) {
 	limits, err := LoadLimits(filepath.Join("..", "..", "configs", "limits.yaml"))
 	if err != nil {
 		t.Errorf("load limits config: %v", err)
+
 		return
 	}
 

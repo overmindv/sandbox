@@ -164,6 +164,7 @@ func TestProcessorValidRequestDelegatesAndCommits(t *testing.T) {
 		if err != nil {
 			return err
 		}
+
 		return producer.WriteMessages(ctx, msg)
 	})
 	processor := testProcessor(t, consumer, producer, handler)
@@ -198,6 +199,7 @@ func TestProcessorRetryableHandlerErrorSchedulesRetryAndCommits(t *testing.T) {
 	payload, err := EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -229,6 +231,7 @@ func TestProcessorRetryableHandlerErrorSchedulesRetryAndCommits(t *testing.T) {
 
 	if err := processor.ProcessOnce(context.Background()); err != nil {
 		t.Errorf("process once: %v", err)
+
 		return
 	}
 	if len(consumer.committed) != 1 {
@@ -236,6 +239,7 @@ func TestProcessorRetryableHandlerErrorSchedulesRetryAndCommits(t *testing.T) {
 	}
 	if len(producer.messages) != 1 {
 		t.Errorf("expected one retry message, got %d", len(producer.messages))
+
 		return
 	}
 
@@ -263,6 +267,7 @@ func TestProcessorRetryMessageTooEarlyIsNotCommitted(t *testing.T) {
 	payload, err := EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -287,6 +292,7 @@ func TestProcessorRetryMessageTooEarlyIsNotCommitted(t *testing.T) {
 	handlerCalled := false
 	processor := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 		handlerCalled = true
+
 		return nil
 	}))
 	processor.RetryPolicy = RetryPolicy{
@@ -302,6 +308,7 @@ func TestProcessorRetryMessageTooEarlyIsNotCommitted(t *testing.T) {
 	err = processor.ProcessOnce(context.Background())
 	if !errors.Is(err, ErrRetryNotReady) {
 		t.Errorf("expected ErrRetryNotReady, got %v", err)
+
 		return
 	}
 	if handlerCalled {
@@ -324,6 +331,7 @@ func TestProcessorRetryExhaustedPublishesResultDLQAndCommits(t *testing.T) {
 	payload, err := EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -350,11 +358,16 @@ func TestProcessorRetryExhaustedPublishesResultDLQAndCommits(t *testing.T) {
 	processor := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 		return NewRetryableProcessingError(ErrorClassInfra, "gojudge_unavailable", errors.New("dial tcp failed"), false)
 	}))
-	processor.RetryPolicy = RetryPolicy{Enabled: true, MaxAttempts: 3, BackoffMultiplier: 2}
+	processor.RetryPolicy = RetryPolicy{
+		Enabled:           true,
+		MaxAttempts:       3,
+		BackoffMultiplier: 2,
+	}
 	processor.Metrics = observability.NewSchedulerMetrics()
 
 	if err := processor.ProcessOnce(context.Background()); err != nil {
 		t.Errorf("process once: %v", err)
+
 		return
 	}
 	if len(consumer.committed) != 1 {
@@ -362,12 +375,14 @@ func TestProcessorRetryExhaustedPublishesResultDLQAndCommits(t *testing.T) {
 	}
 	if len(producer.messages) != 2 {
 		t.Errorf("expected result and DLQ messages, got %d", len(producer.messages))
+
 		return
 	}
 
 	result, err := DecodeRunResult(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode exhausted result: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusInternalError {
@@ -380,6 +395,7 @@ func TestProcessorRetryExhaustedPublishesResultDLQAndCommits(t *testing.T) {
 	deadLetter, err := DecodeRunDeadLetter(producer.messages[1].Value)
 	if err != nil {
 		t.Errorf("decode exhausted dead letter: %v", err)
+
 		return
 	}
 	if deadLetter.OriginalTopic != "code-execution.retry.v1" {
@@ -405,6 +421,7 @@ func TestProcessorAttemptConflictPublishesOnlyDLQ(t *testing.T) {
 	payload, err := EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -427,6 +444,7 @@ func TestProcessorAttemptConflictPublishesOnlyDLQ(t *testing.T) {
 
 	if err := processor.ProcessOnce(context.Background()); err != nil {
 		t.Errorf("process once: %v", err)
+
 		return
 	}
 	if len(consumer.committed) != 1 {
@@ -438,6 +456,7 @@ func TestProcessorAttemptConflictPublishesOnlyDLQ(t *testing.T) {
 	deadLetter, err := DecodeRunDeadLetter(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode user error dead letter: %v", err)
+
 		return
 	}
 	if deadLetter.Reason != "attempt_conflict" {
@@ -462,6 +481,7 @@ func TestProcessorOversizedPayloadPublishesDLQBeforeDecode(t *testing.T) {
 	handled := false
 	processor := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 		handled = true
+
 		return nil
 	}))
 	policy := security.DefaultPolicy()
@@ -476,11 +496,13 @@ func TestProcessorOversizedPayloadPublishesDLQBeforeDecode(t *testing.T) {
 	}
 	if len(producer.messages) != 1 {
 		t.Errorf("expected one DLQ message, got %d", len(producer.messages))
+
 		return
 	}
 	deadLetter, err := DecodeRunDeadLetter(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode dead letter: %v", err)
+
 		return
 	}
 	if deadLetter.Reason != "payload_rejected" {
@@ -495,6 +517,7 @@ func TestProcessorSecurityRejectsArchiveBeforeHandler(t *testing.T) {
 	payload, err := EncodeRunRequest(req)
 	if err != nil {
 		t.Errorf("encode request: %v", err)
+
 		return
 	}
 
@@ -514,6 +537,7 @@ func TestProcessorSecurityRejectsArchiveBeforeHandler(t *testing.T) {
 	handled := false
 	processor := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 		handled = true
+
 		return nil
 	}))
 	processor.Metrics = observability.NewSchedulerMetrics()
@@ -529,11 +553,13 @@ func TestProcessorSecurityRejectsArchiveBeforeHandler(t *testing.T) {
 	}
 	if len(producer.messages) != 2 {
 		t.Errorf("expected result and DLQ messages, got %d", len(producer.messages))
+
 		return
 	}
 	result, err := DecodeRunResult(producer.messages[0].Value)
 	if err != nil {
 		t.Errorf("decode result: %v", err)
+
 		return
 	}
 	if result.Status != contracts.StatusInvalidRequest {
@@ -561,6 +587,7 @@ func testProcessor(t *testing.T, consumer Consumer, producer Producer, handler R
 		t.Errorf("new processor: %v", err)
 	}
 	processor.Now = fixedKafkaTime
+
 	return processor
 }
 
@@ -586,16 +613,19 @@ func (c *fakeConsumer) FetchMessage(context.Context) (Message, error) {
 	}
 	msg := c.messages[0]
 	c.messages = c.messages[1:]
+
 	return msg, nil
 }
 
 func (c *fakeConsumer) CommitMessages(_ context.Context, messages ...Message) error {
 	c.committed = append(c.committed, messages...)
+
 	return nil
 }
 
 func (c *fakeConsumer) Close() error {
 	c.closed = true
+
 	return nil
 }
 
@@ -606,11 +636,13 @@ type fakeProducer struct {
 
 func (p *fakeProducer) WriteMessages(_ context.Context, messages ...Message) error {
 	p.messages = append(p.messages, messages...)
+
 	return nil
 }
 
 func (p *fakeProducer) Close() error {
 	p.closed = true
+
 	return nil
 }
 
@@ -625,9 +657,18 @@ func TestProcessorRejectsWrongSubmissionKeyBeforeHandler(t *testing.T) {
 	}
 	for _, key := range []string{"", req.AttemptID, "other"} {
 		called := false
-		consumer := &fakeConsumer{messages: []Message{{Topic: testTopics().Requests, Key: []byte(key), Value: payload}}}
+		consumer := &fakeConsumer{
+			messages: []Message{{
+				Topic: testTopics().Requests,
+				Key:   []byte(key),
+				Value: payload,
+			}},
+		}
 		producer := &fakeProducer{}
-		p := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error { called = true; return nil }))
+		p := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
+			called = true
+			return nil
+		}))
 		if err := p.ProcessOnce(context.Background()); err != nil {
 			t.Fatal(err)
 		}
@@ -644,7 +685,10 @@ func TestProcessorRejectsWrongSubmissionKeyBeforeHandler(t *testing.T) {
 func TestProcessorInvalidVersionOmitsEvaluationContext(t *testing.T) {
 	for _, version := range []string{"", "invalid"} {
 		req := validKafkaRunRequest()
-		req.Execution = &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"x"}}
+		req.Execution = &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{"x"},
+		}
 		req.Metadata = map[string]any{"result_context_version": "1"}
 		if version != "" {
 			req.Metadata["task_version_id"] = version
@@ -653,10 +697,17 @@ func TestProcessorInvalidVersionOmitsEvaluationContext(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		consumer := &fakeConsumer{messages: []Message{{Topic: testTopics().Requests, Key: []byte(req.SubmissionID), Value: payload}}}
+		consumer := &fakeConsumer{
+			messages: []Message{{
+				Topic: testTopics().Requests,
+				Key:   []byte(req.SubmissionID),
+				Value: payload,
+			}},
+		}
 		producer := &fakeProducer{}
 		p := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 			t.Fatal("invalid version executed")
+
 			return nil
 		}))
 		if err := p.ProcessOnce(context.Background()); err != nil {
@@ -677,17 +728,34 @@ type failCommitConsumer struct {
 func (c *failCommitConsumer) CommitMessages(ctx context.Context, messages ...Message) error {
 	if c.fail {
 		c.fail = false
+
 		return errors.New("commit unavailable")
 	}
+
 	return c.fakeConsumer.CommitMessages(ctx, messages...)
 }
 
 func TestProcessorRetainsPendingUntilCommit(t *testing.T) {
 	req := validKafkaRunRequest()
 	payload, _ := EncodeRunRequest(req)
-	c := &failCommitConsumer{fakeConsumer: &fakeConsumer{messages: []Message{{Topic: testTopics().Requests, Key: []byte(req.SubmissionID), Value: payload, Offset: 1}, {Offset: 2}}}, fail: true}
+	c := &failCommitConsumer{
+		fakeConsumer: &fakeConsumer{
+			messages: []Message{{
+				Topic:  testTopics().Requests,
+				Key:    []byte(req.SubmissionID),
+				Value:  payload,
+				Offset: 1,
+			}, {
+				Offset: 2,
+			}},
+		},
+		fail: true,
+	}
 	calls := 0
-	p := testProcessor(t, c, &fakeProducer{}, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error { calls++; return nil }))
+	p := testProcessor(t, c, &fakeProducer{}, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
+		calls++
+		return nil
+	}))
 	if err := p.ProcessOnce(context.Background()); err == nil {
 		t.Fatal("expected commit failure")
 	}
@@ -707,6 +775,7 @@ type cancelOnFetchConsumer struct {
 func (c *cancelOnFetchConsumer) FetchMessage(ctx context.Context) (Message, error) {
 	msg, err := c.fakeConsumer.FetchMessage(ctx)
 	c.cancel()
+
 	return msg, err
 }
 
@@ -719,13 +788,20 @@ func TestProcessorDoesNotAdmitMessageWhenIntakeIsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	consumer := &cancelOnFetchConsumer{
-		fakeConsumer: fakeConsumer{messages: []Message{{Topic: testTopics().Requests, Key: []byte(req.SubmissionID), Value: payload}}},
-		cancel:       cancel,
+		fakeConsumer: fakeConsumer{
+			messages: []Message{{
+				Topic: testTopics().Requests,
+				Key:   []byte(req.SubmissionID),
+				Value: payload,
+			}},
+		},
+		cancel: cancel,
 	}
 	producer := &fakeProducer{}
 	called := false
 	processor := testProcessor(t, consumer, producer, RunRequestHandlerFunc(func(context.Context, Message, contracts.RunRequest) error {
 		called = true
+
 		return nil
 	}))
 	err = processor.ProcessOnceWithIntake(t.Context(), ctx)
@@ -735,7 +811,11 @@ func TestProcessorDoesNotAdmitMessageWhenIntakeIsCanceled(t *testing.T) {
 }
 
 func TestProcessorRejectsCommitBeforePublish(t *testing.T) {
-	c := &fakeConsumer{messages: []Message{{Offset: 1}}}
+	c := &fakeConsumer{
+		messages: []Message{{
+			Offset: 1,
+		}},
+	}
 	p := testProcessor(t, c, &fakeProducer{}, nil)
 	p.CommitPolicy.CommitAfterResultPublish = false
 	if err := p.ProcessOnce(context.Background()); !errors.Is(err, ErrCommitBeforeHandling) {

@@ -107,12 +107,24 @@ func TestPostgresSnapshotRollback(t *testing.T) {
 		count   int
 		trigger string
 	}{
-		{name: "file", count: 32, trigger: fileTrigger},
-		{name: "later_chunk", count: 129, trigger: fileTrigger},
-		{name: "test", count: 32, trigger: `CREATE FUNCTION reject_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
+		{
+			name:    "file",
+			count:   32,
+			trigger: fileTrigger,
+		},
+		{
+			name:    "later_chunk",
+			count:   129,
+			trigger: fileTrigger,
+		},
+		{
+			name:  "test",
+			count: 32,
+			trigger: `CREATE FUNCTION reject_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
 			BEGIN IF NEW.order_index = 1 THEN RAISE EXCEPTION 'fixture failure'; END IF;
 			RETURN NEW; END $$;
-			CREATE TRIGGER reject_snapshot BEFORE INSERT ON run_tests FOR EACH ROW EXECUTE FUNCTION reject_snapshot()`},
+			CREATE TRIGGER reject_snapshot BEFORE INSERT ON run_tests FOR EACH ROW EXECUTE FUNCTION reject_snapshot()`,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -203,11 +215,17 @@ func TestPostgresSnapshotOtherSources(t *testing.T) {
 			req := snapshotRequest(1)
 			if execution {
 				req.Tests = contracts.TestSpec{}
-				req.Execution = &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"x"}}
+				req.Execution = &contracts.ExecutionSpec{
+					Mode:   contracts.ExecutionMode,
+					Inputs: []string{"x"},
+				}
 			} else {
 				req.Tests = contracts.TestSpec{
-					Source: contracts.TestSourceObjectStorage, Mode: contracts.TestModePytest,
-					SuiteID: "suite", Version: "1", ChecksumSHA256: strings.Repeat("a", 64),
+					Source:         contracts.TestSourceObjectStorage,
+					Mode:           contracts.TestModePytest,
+					SuiteID:        "suite",
+					Version:        "1",
+					ChecksumSHA256: strings.Repeat("a", 64),
 				}
 			}
 			validateSnapshotRequest(t, req)

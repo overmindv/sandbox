@@ -31,6 +31,7 @@ func TestAnswer(t *testing.T) {}`)
 	var bundle, logs bytes.Buffer
 	if err := buildTests(workspace, testGo(t), &bundle, &logs, &logs); err != nil {
 		t.Error(err, logs.String())
+
 		return
 	}
 
@@ -44,6 +45,7 @@ func TestAnswer(t *testing.T) {}`)
 		}
 		if err != nil {
 			t.Error(err)
+
 			return
 		}
 		names = append(names, entry.Name)
@@ -59,8 +61,14 @@ func TestAnswer(t *testing.T) {}`)
 		t.Error("bundle entries", names)
 	}
 	if !slices.Equal(packages, []gotestjob.Package{
-		{Dir: "a/calc", ImportPath: "example.com/submission/a/calc"},
-		{Dir: "b/calc", ImportPath: "example.com/submission/b/calc"},
+		{
+			Dir:        "a/calc",
+			ImportPath: "example.com/submission/a/calc",
+		},
+		{
+			Dir:        "b/calc",
+			ImportPath: "example.com/submission/b/calc",
+		},
 	}) {
 		t.Error("package index", packages)
 	}
@@ -95,6 +103,7 @@ func testGo(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return tool
 }
 

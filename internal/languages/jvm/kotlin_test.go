@@ -23,11 +23,18 @@ func TestKotlinCommand(t *testing.T) {
 			if entry.Enabled || len(entry.Versions) != 1 || entry.Versions[0].Version != "2.4" {
 				t.Fatal("unexpected Kotlin profile", entry)
 			}
-			resolved = languages.ResolvedLanguage{Language: entry, Version: entry.Versions[0]}
+			resolved = languages.ResolvedLanguage{
+				Language: entry,
+				Version:  entry.Versions[0],
+			}
 		}
 	}
 	req, _ := javaRequest()
-	req.Code.Files = []contracts.SourceFile{{Path: "Main.kt"}, {Path: "pkg/Helper.kt"}}
+	req.Code.Files = []contracts.SourceFile{{
+		Path: "Main.kt",
+	}, {
+		Path: "pkg/Helper.kt",
+	}}
 	command, err := Kotlin().BuildCommand(t.Context(), req, resolved)
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +53,11 @@ func TestKotlinRejectsUnsupportedSource(t *testing.T) {
 	req.Code.Entrypoint = "pkg/main.kt"
 	for _, filename := range []string{"@Other.kt", "-Other.kt", "Other.kts", "other.jar", "Other.java", "pkg/../Other.kt"} {
 		t.Run(filename, func(t *testing.T) {
-			req.Code.Files = []contracts.SourceFile{{Path: req.Code.Entrypoint}, {Path: filename}}
+			req.Code.Files = []contracts.SourceFile{{
+				Path: req.Code.Entrypoint,
+			}, {
+				Path: filename,
+			}}
 			if _, err := Kotlin().BuildCommand(t.Context(), req, resolved); !errors.Is(err, execution.ErrInvalidCommandPayload) {
 				t.Error("invalid Kotlin source accepted", err)
 			}

@@ -30,6 +30,7 @@ func TestMetricsServerRendersObservabilityMetrics(t *testing.T) {
 	}), metrics, observability.NewLogger("error", "json", nil), scheduler.ExecutorHealthFunc(func() bool { return true }))
 	if err != nil {
 		t.Errorf("new dispatcher: %v", err)
+
 		return
 	}
 
@@ -64,8 +65,12 @@ func TestMetricsServerRendersObservabilityMetrics(t *testing.T) {
 }
 
 func TestSlotUtilizationTracksLanguageSaturation(t *testing.T) {
-	stats := scheduler.SlotStats{MaxGlobal: 16, InFlight: 2,
-		MaxPerLanguage: map[string]int{"go": 2}, ByLanguage: map[string]int{"go": 2}}
+	stats := scheduler.SlotStats{
+		MaxGlobal:      16,
+		InFlight:       2,
+		MaxPerLanguage: map[string]int{"go": 2},
+		ByLanguage:     map[string]int{"go": 2},
+	}
 	if got := slotUtilization(stats, stats.MaxGlobal); got != 100 {
 		t.Error("saturated Go pool is not visible to the HPA", got)
 	}
@@ -76,7 +81,10 @@ func TestSlotUtilizationTracksLanguageSaturation(t *testing.T) {
 }
 
 func TestSlotUtilizationUsesKafkaExecutionWindow(t *testing.T) {
-	stats := scheduler.SlotStats{MaxGlobal: 16, InFlight: 1}
+	stats := scheduler.SlotStats{
+		MaxGlobal: 16,
+		InFlight:  1,
+	}
 	if got := slotUtilization(stats, kafkaExecutionWindow); got != 100 {
 		t.Error("one running Kafka job fills the intake window", got)
 	}

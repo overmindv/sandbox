@@ -31,17 +31,52 @@ func TestObjectStorageProviderModeCompatibility(t *testing.T) {
 				badChecksum bool
 				reason      string
 			}{
-				{name: "matching", requested: mode},
-				{name: "empty"},
-				{name: "mismatch", requested: other, reason: "test_suite_mode_mismatch"},
-				{name: "unknown", requested: "unknown", reason: "test_suite_mode_mismatch"},
-				{name: "checksum", requested: mode, badChecksum: true, reason: "test_suite_checksum_mismatch"},
-				{name: "checksum_before_mode", requested: other, badChecksum: true, reason: "test_suite_checksum_mismatch"},
-				{name: "id_before_mode", requested: other, suiteID: " suite-1 ", reason: "test_suite_id_mismatch"},
-				{name: "version_before_mode", requested: other, version: " v1 ", reason: "test_suite_version_mismatch"},
+				{
+					name:      "matching",
+					requested: mode,
+				},
+				{
+					name: "empty",
+				},
+				{
+					name:      "mismatch",
+					requested: other,
+					reason:    "test_suite_mode_mismatch",
+				},
+				{
+					name:      "unknown",
+					requested: "unknown",
+					reason:    "test_suite_mode_mismatch",
+				},
+				{
+					name:        "checksum",
+					requested:   mode,
+					badChecksum: true,
+					reason:      "test_suite_checksum_mismatch",
+				},
+				{
+					name:        "checksum_before_mode",
+					requested:   other,
+					badChecksum: true,
+					reason:      "test_suite_checksum_mismatch",
+				},
+				{
+					name:      "id_before_mode",
+					requested: other,
+					suiteID:   " suite-1 ",
+					reason:    "test_suite_id_mismatch",
+				},
+				{
+					name:      "version_before_mode",
+					requested: other,
+					version:   " v1 ",
+					reason:    "test_suite_version_mismatch",
+				},
 			} {
 				t.Run(fmt.Sprintf("%s/warm=%t/%s", mode, warm, tc.name), func(t *testing.T) {
-					store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
+					store := &countingStore{
+						inner: objectstore.NewMemoryStore("tests"),
+					}
 					suite := suiteWithMode(mode)
 					payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
 					if !ok {
@@ -54,6 +89,7 @@ func TestObjectStorageProviderModeCompatibility(t *testing.T) {
 					if warm {
 						if _, err := provider.Resolve(t.Context(), req); err != nil {
 							t.Errorf("warm cache: %v", err)
+
 							return
 						}
 					}
@@ -89,7 +125,9 @@ func TestObjectStorageProviderModeCompatibility(t *testing.T) {
 }
 
 func TestObjectStorageProviderModeMismatchDoesNotFillCache(t *testing.T) {
-	store := &countingStore{inner: objectstore.NewMemoryStore("tests")}
+	store := &countingStore{
+		inner: objectstore.NewMemoryStore("tests"),
+	}
 	suite := validSuite()
 	payload, ok := putSuitePayload(t, store, "tests", "sandbox-tests", suite, suite.Version)
 	if !ok {
@@ -122,6 +160,7 @@ func TestObjectStorageProviderConcurrentModes(t *testing.T) {
 	req.Tests.ChecksumSHA256 = SHA256Hex(payload)
 	if _, err := provider.Resolve(t.Context(), req); err != nil {
 		t.Errorf("warm cache: %v", err)
+
 		return
 	}
 	var wg sync.WaitGroup
@@ -134,10 +173,12 @@ func TestObjectStorageProviderConcurrentModes(t *testing.T) {
 			resolved, err := provider.Resolve(t.Context(), request)
 			if i%2 != 0 {
 				checkModeSourceError(t, resolved, err, "test_suite_mode_mismatch")
+
 				return
 			}
 			if err != nil || len(resolved.Tests.Files) != 1 {
 				t.Errorf("resolve matching mode: %v", err)
+
 				return
 			}
 			resolved.Tests.Files[0].Path = "changed.py"
@@ -155,6 +196,7 @@ func checkModeSourceError(t *testing.T, resolved contracts.RunRequest, err error
 	var sourceErr SourceError
 	if !errors.As(err, &sourceErr) || sourceErr.Retryable || sourceErr.Reason != reason {
 		t.Errorf("expected terminal %s, got %v", reason, err)
+
 		return
 	}
 	target := ErrInvalidSuite
@@ -171,8 +213,12 @@ func checkModeSourceError(t *testing.T, resolved contracts.RunRequest, err error
 
 func modeCacheConfig() config.ObjectStorageTestsConfig {
 	return config.ObjectStorageTestsConfig{
-		Enabled: true, Provider: "s3", Bucket: "tests", KeyPrefix: "sandbox-tests",
-		CacheTTLMS: int(time.Hour.Milliseconds()), MaxBytes: 1024 * 1024,
+		Enabled:    true,
+		Provider:   "s3",
+		Bucket:     "tests",
+		KeyPrefix:  "sandbox-tests",
+		CacheTTLMS: int(time.Hour.Milliseconds()),
+		MaxBytes:   1024 * 1024,
 	}
 }
 
@@ -183,9 +229,12 @@ func suiteWithMode(mode contracts.TestMode) Suite {
 		content := []byte("package solution\nimport \"testing\"\nfunc TestAdd(t *testing.T) { if Add(1, 2) != 3 { t.Error(\"sum\") } }\n")
 		suite.Entrypoint = "solution_test.go"
 		suite.Files = []contracts.SourceFile{{
-			Path: suite.Entrypoint, ContentB64: base64.StdEncoding.EncodeToString(content), ChecksumSHA256: SHA256Hex(content),
+			Path:           suite.Entrypoint,
+			ContentB64:     base64.StdEncoding.EncodeToString(content),
+			ChecksumSHA256: SHA256Hex(content),
 		}}
 	}
+
 	return suite
 }
 
@@ -199,7 +248,9 @@ func BenchmarkObjectStorageProviderMode(b *testing.B) {
 				suite.Files = nil
 				for i := 0; i < count; i++ {
 					suite.Files = append(suite.Files, contracts.SourceFile{
-						Path: fmt.Sprintf("test_%d.py", i), ContentB64: base64.StdEncoding.EncodeToString(content), ChecksumSHA256: SHA256Hex(content),
+						Path:           fmt.Sprintf("test_%d.py", i),
+						ContentB64:     base64.StdEncoding.EncodeToString(content),
+						ChecksumSHA256: SHA256Hex(content),
 					})
 				}
 				suite.Entrypoint = suite.Files[0].Path
@@ -217,6 +268,7 @@ func BenchmarkObjectStorageProviderMode(b *testing.B) {
 				ctx := context.Background()
 				if _, err := provider.Resolve(ctx, req); err != nil {
 					b.Errorf("prepare suite: %v", err)
+
 					return
 				}
 				b.ReportAllocs()
@@ -224,6 +276,7 @@ func BenchmarkObjectStorageProviderMode(b *testing.B) {
 				for i := 0; i < b.N; i++ {
 					if _, err := provider.Resolve(ctx, req); err != nil {
 						b.Errorf("resolve suite: %v", err)
+
 						return
 					}
 				}

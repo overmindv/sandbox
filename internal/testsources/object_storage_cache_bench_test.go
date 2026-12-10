@@ -25,7 +25,9 @@ func BenchmarkSuiteCacheChurn(b *testing.B) {
 		for j := 0; j < 32; j++ {
 			content := []byte(fmt.Sprintf("# %d/%d ", i, j) + strings.Repeat("x", 4096))
 			suite.Files = append(suite.Files, contracts.SourceFile{
-				Path: fmt.Sprintf("test_%d.py", j), ContentB64: base64.StdEncoding.EncodeToString(content), ChecksumSHA256: SHA256Hex(content),
+				Path:           fmt.Sprintf("test_%d.py", j),
+				ContentB64:     base64.StdEncoding.EncodeToString(content),
+				ChecksumSHA256: SHA256Hex(content),
 			})
 		}
 		provider.putCached(suite.SuiteID, suite, strings.Repeat("a", 64))

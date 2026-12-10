@@ -15,7 +15,9 @@ func TestBundleRoundTrip(t *testing.T) {
 	t.Parallel()
 	var bundle bytes.Buffer
 	if err := WriteBundle(&bundle, fstest.MapFS{
-		"src/main.js": {Data: []byte("console.log('ok')")},
+		"src/main.js": {
+			Data: []byte("console.log('ok')"),
+		},
 		"src/math.js": {},
 	}); err != nil {
 		t.Fatal(err)
@@ -35,16 +37,36 @@ func TestBundleRoundTrip(t *testing.T) {
 func TestBundleRejectsUnexpectedEntries(t *testing.T) {
 	t.Parallel()
 	for _, header := range []tar.Header{
-		{Name: "main.js", Typeflag: tar.TypeReg},
-		{Name: "src/../extra.js", Typeflag: tar.TypeReg},
-		{Name: "helper.ts", Typeflag: tar.TypeReg},
-		{Name: "package.json", Typeflag: tar.TypeReg},
-		{Name: "link.js", Typeflag: tar.TypeSymlink, Linkname: "main.js"},
+		{
+			Name:     "main.js",
+			Typeflag: tar.TypeReg,
+		},
+		{
+			Name:     "src/../extra.js",
+			Typeflag: tar.TypeReg,
+		},
+		{
+			Name:     "helper.ts",
+			Typeflag: tar.TypeReg,
+		},
+		{
+			Name:     "package.json",
+			Typeflag: tar.TypeReg,
+		},
+		{
+			Name:     "link.js",
+			Typeflag: tar.TypeSymlink,
+			Linkname: "main.js",
+		},
 	} {
 		t.Run(header.Name, func(t *testing.T) {
 			var bundle bytes.Buffer
 			w := tar.NewWriter(&bundle)
-			if err := w.WriteHeader(&tar.Header{Name: "main.js", Mode: 0o600, Format: tar.FormatUSTAR}); err != nil {
+			if err := w.WriteHeader(&tar.Header{
+				Name:   "main.js",
+				Mode:   0o600,
+				Format: tar.FormatUSTAR,
+			}); err != nil {
 				t.Fatal(err)
 			}
 			header.Mode, header.Format = 0o600, tar.FormatUSTAR
@@ -63,10 +85,14 @@ func TestBundleRejectsUnexpectedEntries(t *testing.T) {
 
 func TestBundleBoundsAndFileType(t *testing.T) {
 	t.Parallel()
-	if err := WriteBundle(io.Discard, fstest.MapFS{"main.js": {Data: make([]byte, MaxBundleBytes)}}); !errors.Is(err, ErrLimit) {
+	if err := WriteBundle(io.Discard, fstest.MapFS{"main.js": {
+		Data: make([]byte, MaxBundleBytes),
+	}}); !errors.Is(err, ErrLimit) {
 		t.Error("bundle byte cap did not include archive overhead", err)
 	}
-	if err := WriteBundle(io.Discard, fstest.MapFS{"main.js": {Mode: fs.ModeSymlink}}); !errors.Is(err, ErrBundle) {
+	if err := WriteBundle(io.Discard, fstest.MapFS{"main.js": {
+		Mode: fs.ModeSymlink,
+	}}); !errors.Is(err, ErrBundle) {
 		t.Error("bundle accepted a symlink", err)
 	}
 	files := make(fstest.MapFS, MaxFiles+1)

@@ -36,7 +36,9 @@ func checkJVMCompilerAndRunner(t *testing.T, adapter jvm.Adapter, entry, main, s
 	command := jvmCommand(t, adapter, entry, jvmFile(entry, source))
 	var archive bytes.Buffer
 	if err := javaclass.WriteArchive(&archive, fstest.MapFS{
-		main + ".class": {Data: []byte{0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 65}},
+		main + ".class": {
+			Data: []byte{0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 65},
+		},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,10 @@ func checkJVMCompilerAndRunner(t *testing.T, adapter jvm.Adapter, entry, main, s
 		}
 	}))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL, CompilerURL: compiler.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL:     runner.URL,
+		CompilerURL: compiler.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +89,9 @@ func checkJVMMissingArtifact(t *testing.T, adapter jvm.Adapter, entry, source st
 		http.NotFound(w, r)
 	}))
 	defer runner.Close()
-	executor, err := NewExecutor(config.GoJudgeClient{BaseURL: runner.URL})
+	executor, err := NewExecutor(config.GoJudgeClient{
+		BaseURL: runner.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +100,10 @@ func checkJVMMissingArtifact(t *testing.T, adapter jvm.Adapter, entry, source st
 	}
 	compiler := fakeJVMCompiler(t, adapter, command, []byte("\x7fELFinvalid for JVM"))
 	defer compiler.Close()
-	executor, err = NewExecutor(config.GoJudgeClient{BaseURL: runner.URL, CompilerURL: compiler.URL})
+	executor, err = NewExecutor(config.GoJudgeClient{
+		BaseURL:     runner.URL,
+		CompilerURL: compiler.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +114,7 @@ func checkJVMMissingArtifact(t *testing.T, adapter jvm.Adapter, entry, source st
 
 func fakeJVMCompiler(t *testing.T, adapter jvm.Adapter, command execution.ExecutionCommand, archive []byte) *httptest.Server {
 	t.Helper()
+
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "POST /run":
@@ -111,6 +122,7 @@ func fakeJVMCompiler(t *testing.T, adapter jvm.Adapter, command execution.Execut
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Cmd) != 1 {
 				t.Error("invalid JVM compiler request", err)
 				http.Error(w, "invalid request", http.StatusBadRequest)
+
 				return
 			}
 			cmd := req.Cmd[0]
@@ -123,7 +135,8 @@ func fakeJVMCompiler(t *testing.T, adapter jvm.Adapter, command execution.Execut
 				t.Error("unexpected compiler input or limits")
 			}
 			if err := json.NewEncoder(w).Encode([]Result{{
-				Status: StatusAccepted, Files: map[string]string{stdoutName: ""},
+				Status:  StatusAccepted,
+				Files:   map[string]string{stdoutName: ""},
 				FileIDs: map[string]string{adapter.ArchiveName(): "ABCDEFGH"},
 			}}); err != nil {
 				t.Error(err)
@@ -143,11 +156,13 @@ func checkArtifactUpload(t *testing.T, r *http.Request, archiveName string, want
 	reader, err := r.MultipartReader()
 	if err != nil {
 		t.Error(err)
+
 		return
 	}
 	part, err := reader.NextPart()
 	if err != nil {
 		t.Error(err)
+
 		return
 	}
 	defer func() { _ = part.Close() }()
@@ -162,6 +177,7 @@ func checkJVMCases(t *testing.T, r *http.Request, archiveName string, command ex
 	var req Request
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Cmd) != len(command.Inputs) {
 		t.Error("invalid JVM run request", err)
+
 		return
 	}
 	for i, cmd := range req.Cmd {
@@ -186,25 +202,48 @@ func jvmCommand(t *testing.T, adapter jvm.Adapter, entry string, files ...contra
 		if language.ID == adapter.Name() {
 			req := contracts.RunRequest{
 				AttemptID: adapter.Name() + "-execution-fixture",
-				Language:  contracts.LanguageSpec{ID: adapter.Name(), Version: language.Versions[0].Version},
-				Code:      contracts.CodeSpec{Entrypoint: entry, Files: files},
-				Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"1", "2"}},
-				Limits: contracts.Limits{CPUms: 500, Wallms: 1000, MemoryMB: 128, PIDs: 32,
-					StdoutBytes: 1024, StderrBytes: 1024, WorkspaceBytes: 1 << 20},
+				Language: contracts.LanguageSpec{
+					ID:      adapter.Name(),
+					Version: language.Versions[0].Version,
+				},
+				Code: contracts.CodeSpec{
+					Entrypoint: entry,
+					Files:      files,
+				},
+				Execution: &contracts.ExecutionSpec{
+					Mode:   contracts.ExecutionMode,
+					Inputs: []string{"1", "2"},
+				},
+				Limits: contracts.Limits{
+					CPUms:          500,
+					Wallms:         1000,
+					MemoryMB:       128,
+					PIDs:           32,
+					StdoutBytes:    1024,
+					StderrBytes:    1024,
+					WorkspaceBytes: 1 << 20,
+				},
 			}
-			command, err := adapter.BuildCommand(t.Context(), req, languages.ResolvedLanguage{Version: language.Versions[0]})
+			command, err := adapter.BuildCommand(t.Context(), req, languages.ResolvedLanguage{
+				Version: language.Versions[0],
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			return command
 		}
 	}
 	t.Fatal("JVM profile missing", adapter.Name())
+
 	return execution.ExecutionCommand{}
 }
 
 func jvmFile(name, content string) contracts.SourceFile {
-	return contracts.SourceFile{Path: name, ContentB64: base64.StdEncoding.EncodeToString([]byte(content))}
+	return contracts.SourceFile{
+		Path:       name,
+		ContentB64: base64.StdEncoding.EncodeToString([]byte(content)),
+	}
 }
 
 func TestLiveGoJudgeJava(t *testing.T) {
@@ -224,17 +263,44 @@ public class Main {
 }`)
 	helper := jvmFile("pkg/Helper.java", "package pkg; class Helper { static int score(int n) { return n * 2; } }")
 	runLiveJVM(t, "SANDBOX_GOJUDGE_JAVA_INTEGRATION", jvm.Java(), []jvmScenario{
-		{name: "multi-file and isolated cases", files: []contracts.SourceFile{main, helper}, status: contracts.StatusOK, output: []string{"2\n", "4\n"}},
-		{name: "syntax error", files: []contracts.SourceFile{jvmFile("Main.java", "class Main {")}, status: contracts.StatusCompileError},
-		{name: "entry class missing", files: []contracts.SourceFile{jvmFile("Main.java", "class Other {}")}, status: contracts.StatusCompileError},
-		{name: "wall limit", files: []contracts.SourceFile{jvmFile("Main.java", `class Main {
+		{
+			name:   "multi-file and isolated cases",
+			files:  []contracts.SourceFile{main, helper},
+			status: contracts.StatusOK,
+			output: []string{"2\n", "4\n"},
+		},
+		{
+			name:   "syntax error",
+			files:  []contracts.SourceFile{jvmFile("Main.java", "class Main {")},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "entry class missing",
+			files:  []contracts.SourceFile{jvmFile("Main.java", "class Other {}")},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name: "wall limit",
+			files: []contracts.SourceFile{jvmFile("Main.java", `class Main {
     public static void main(String[] args) throws Exception { Thread.sleep(1500); }
-}`)}, status: contracts.StatusTimeLimitExceeded, limit: func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.WallMS = 300 }},
-		{name: "output limit", files: []contracts.SourceFile{jvmFile("Main.java", `class Main {
+}`)},
+			status: contracts.StatusTimeLimitExceeded,
+			limit:  func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.WallMS = 300 },
+		},
+		{
+			name: "output limit",
+			files: []contracts.SourceFile{jvmFile("Main.java", `class Main {
     public static void main(String[] args) { System.out.println("01234567890123456789"); }
-}`)}, status: contracts.StatusOutputLimitExceeded, limit: func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.StdoutBytes = 8 }},
-		{name: "workspace limit", files: []contracts.SourceFile{jvmFile("Main.java", "class Main {}")}, status: contracts.StatusOutputLimitExceeded,
-			limit: func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.WorkspaceBytes = 16 }},
+}`)},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.StdoutBytes = 8 },
+		},
+		{
+			name:   "workspace limit",
+			files:  []contracts.SourceFile{jvmFile("Main.java", "class Main {}")},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.WorkspaceBytes = 16 },
+		},
 	})
 }
 
@@ -252,15 +318,40 @@ fun main() {
 }`)
 	helper := jvmFile("pkg/Helper.kt", "package pkg\nfun score(n: Int) = listOf(n, n).sum()")
 	runLiveJVM(t, "SANDBOX_GOJUDGE_KOTLIN_INTEGRATION", jvm.Kotlin(), []jvmScenario{
-		{name: "multi-file and isolated cases", files: []contracts.SourceFile{main, helper}, status: contracts.StatusOK, output: []string{"2\n", "4\n"}},
-		{name: "syntax error", files: []contracts.SourceFile{jvmFile("Main.kt", "fun main( {")}, status: contracts.StatusCompileError},
-		{name: "entry class missing", files: []contracts.SourceFile{jvmFile("Main.kt", "class Other")}, status: contracts.StatusCompileError},
-		{name: "wall limit", files: []contracts.SourceFile{jvmFile("Main.kt", "fun main() { Thread.sleep(1500) }")},
-			status: contracts.StatusTimeLimitExceeded, limit: func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.WallMS = 300 }},
-		{name: "output limit", files: []contracts.SourceFile{jvmFile("Main.kt", `fun main() { println("01234567890123456789") }`)},
-			status: contracts.StatusOutputLimitExceeded, limit: func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.StdoutBytes = 8 }},
-		{name: "workspace limit", files: []contracts.SourceFile{jvmFile("Main.kt", "fun main() {}")},
-			status: contracts.StatusOutputLimitExceeded, limit: func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.WorkspaceBytes = 16 }},
+		{
+			name:   "multi-file and isolated cases",
+			files:  []contracts.SourceFile{main, helper},
+			status: contracts.StatusOK,
+			output: []string{"2\n", "4\n"},
+		},
+		{
+			name:   "syntax error",
+			files:  []contracts.SourceFile{jvmFile("Main.kt", "fun main( {")},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "entry class missing",
+			files:  []contracts.SourceFile{jvmFile("Main.kt", "class Other")},
+			status: contracts.StatusCompileError,
+		},
+		{
+			name:   "wall limit",
+			files:  []contracts.SourceFile{jvmFile("Main.kt", "fun main() { Thread.sleep(1500) }")},
+			status: contracts.StatusTimeLimitExceeded,
+			limit:  func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.WallMS = 300 },
+		},
+		{
+			name:   "output limit",
+			files:  []contracts.SourceFile{jvmFile("Main.kt", `fun main() { println("01234567890123456789") }`)},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.StdoutBytes = 8 },
+		},
+		{
+			name:   "workspace limit",
+			files:  []contracts.SourceFile{jvmFile("Main.kt", "fun main() {}")},
+			status: contracts.StatusOutputLimitExceeded,
+			limit:  func(cmd *execution.ExecutionCommand) { cmd.RuntimeLimits.WorkspaceBytes = 16 },
+		},
 	})
 }
 

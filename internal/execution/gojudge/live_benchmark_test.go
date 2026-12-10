@@ -26,11 +26,13 @@ func BenchmarkLiveGoJudgePythonExecution(b *testing.B) {
 			executor, err := NewExecutor(cfg)
 			if err != nil {
 				b.Errorf("new go-judge executor: %v", err)
+
 				return
 			}
 			command := benchmarkLivePythonCommand(uint64(i))
 			if err := benchmarkExecutePython(b, executor, command); err != nil {
 				b.Errorf("execute cold client command: %v", err)
+
 				return
 			}
 		}
@@ -39,12 +41,14 @@ func BenchmarkLiveGoJudgePythonExecution(b *testing.B) {
 	executor, err := NewExecutor(cfg)
 	if err != nil {
 		b.Errorf("new go-judge executor: %v", err)
+
 		return
 	}
 
 	b.Run("warm_serial", func(b *testing.B) {
 		if err := benchmarkExecutePython(b, executor, benchmarkLivePythonCommand(0)); err != nil {
 			b.Errorf("warm up go-judge executor: %v", err)
+
 			return
 		}
 
@@ -54,6 +58,7 @@ func BenchmarkLiveGoJudgePythonExecution(b *testing.B) {
 			command := benchmarkLivePythonCommand(uint64(i + 1))
 			if err := benchmarkExecutePython(b, executor, command); err != nil {
 				b.Errorf("execute warm command: %v", err)
+
 				return
 			}
 		}
@@ -62,6 +67,7 @@ func BenchmarkLiveGoJudgePythonExecution(b *testing.B) {
 	b.Run("warm_parallel", func(b *testing.B) {
 		if err := benchmarkExecutePython(b, executor, benchmarkLivePythonCommand(0)); err != nil {
 			b.Errorf("warm up go-judge executor: %v", err)
+
 			return
 		}
 
@@ -74,6 +80,7 @@ func BenchmarkLiveGoJudgePythonExecution(b *testing.B) {
 				command := benchmarkLivePythonCommand(id)
 				if err := benchmarkExecutePython(b, executor, command); err != nil {
 					b.Errorf("execute parallel command: %v", err)
+
 					return
 				}
 			}
@@ -86,6 +93,7 @@ func benchmarkGoJudgeConfig() config.GoJudgeClient {
 	if baseURL == "" {
 		baseURL = "http://localhost:5050"
 	}
+
 	return config.GoJudgeClient{
 		BaseURL:            baseURL,
 		RequestTimeoutMS:   30000,
@@ -105,6 +113,7 @@ func benchmarkExecutePython(b *testing.B, executor *Executor, command execution.
 	if result.Status != contracts.StatusPassed {
 		return fmt.Errorf("expected passed result, got %#v", result)
 	}
+
 	return nil
 }
 
@@ -133,5 +142,6 @@ func benchmarkLivePythonCommand(sequence uint64) execution.ExecutionCommand {
 	command.CopyOut = []string{python.ReportPath}
 	command.Environment["SANDBOX_PYTEST_REPORT"] = python.ReportPath
 	command.TestMode = contracts.TestModePytest
+
 	return command
 }

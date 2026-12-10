@@ -6,8 +6,27 @@ import (
 )
 
 func TestPrivateDiagnosticsKeepOnlyTrustedCheckerOutput(t *testing.T) {
-	req := contracts.RunRequest{Metadata: map[string]any{"run_mode": "graded"}, Execution: &contracts.ExecutionSpec{Mode: "execution"}}
-	input := ExecutionResult{Status: contracts.StatusOK, Stdout: "SECRET", Stderr: "SECRET", Error: &contracts.RunError{Code: "internal_error", Message: "SECRET", Details: map[string]any{"private": "SECRET"}}, Cases: []ExecutionCaseResult{{Stdout: "SECRET", Stderr: "SECRET", Status: contracts.StatusOK}}}
+	req := contracts.RunRequest{
+		Metadata: map[string]any{"run_mode": "graded"},
+		Execution: &contracts.ExecutionSpec{
+			Mode: "execution",
+		},
+	}
+	input := ExecutionResult{
+		Status: contracts.StatusOK,
+		Stdout: "SECRET",
+		Stderr: "SECRET",
+		Error: &contracts.RunError{
+			Code:    "internal_error",
+			Message: "SECRET",
+			Details: map[string]any{"private": "SECRET"},
+		},
+		Cases: []ExecutionCaseResult{{
+			Stdout: "SECRET",
+			Stderr: "SECRET",
+			Status: contracts.StatusOK,
+		}},
+	}
 	result := RunResultFromExecution(req, input, ResultTimingInput{}, "worker")
 	if result.DiagnosticsVisibility != "private" || result.Logs.Stdout != "" || result.Logs.Stderr != "" || (result.Error != nil && (result.Error.Message == "SECRET" || result.Error.Details != nil)) || result.Cases[0].Stderr != "" {
 		t.Fatalf("private diagnostics leaked: %+v", result)
@@ -27,7 +46,9 @@ func TestPrivateDiagnosticsKeepOnlyTrustedCheckerOutput(t *testing.T) {
 	if result.DiagnosticsVisibility != "public" || result.Cases[0].Stderr != "SECRET" {
 		t.Fatal("public samples diagnostics lost")
 	}
-	req.Execution.Suite = &contracts.InputSuiteReference{SuiteID: "private"}
+	req.Execution.Suite = &contracts.InputSuiteReference{
+		SuiteID: "private",
+	}
 	result = RunResultFromExecution(req, input, ResultTimingInput{}, "worker")
 	if result.DiagnosticsVisibility != "private" {
 		t.Fatal("suite marked public")

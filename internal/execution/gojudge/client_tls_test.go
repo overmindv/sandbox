@@ -35,8 +35,10 @@ func newTLSIssuer(t testing.TB, name string) tlsIssuer {
 		t.Fatal(err)
 	}
 	template := &x509.Certificate{
-		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: name},
+		SerialNumber: big.NewInt(1),
+		Subject: pkix.Name{
+			CommonName: name,
+		},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().Add(time.Hour),
 		KeyUsage:              x509.KeyUsageCertSign,
@@ -51,7 +53,11 @@ func newTLSIssuer(t testing.TB, name string) tlsIssuer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tlsIssuer{cert: certificate, key: private}
+
+	return tlsIssuer{
+		cert: certificate,
+		key:  private,
+	}
 }
 
 func (i tlsIssuer) leaf(t testing.TB, usage x509.ExtKeyUsage, ip net.IP) tls.Certificate {
@@ -74,7 +80,11 @@ func (i tlsIssuer) leaf(t testing.TB, usage x509.ExtKeyUsage, ip net.IP) tls.Cer
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: private}
+
+	return tls.Certificate{
+		Certificate: [][]byte{der},
+		PrivateKey:  private,
+	}
 }
 
 func localMTLS(t testing.TB, serverCA, clientCA tlsIssuer, address net.IP, handler http.Handler) *httptest.Server {
@@ -90,6 +100,7 @@ func localMTLS(t testing.TB, serverCA, clientCA tlsIssuer, address net.IP, handl
 	}
 	server.StartTLS()
 	t.Cleanup(server.Close)
+
 	return server
 }
 
@@ -106,17 +117,22 @@ func clientTLSFiles(t testing.TB, trust tlsIssuer, client tls.Certificate) confi
 		KeyFile:  filepath.Join(dir, "client-key.pem"),
 	}
 	for _, item := range []struct {
-		path, kind string
-		data       []byte
+		path string
+		kind string
+		data []byte
 	}{
 		{files.CAFile, "CERTIFICATE", trust.cert.Raw},
 		{files.CertFile, "CERTIFICATE", client.Certificate[0]},
 		{files.KeyFile, "PRIVATE KEY", key},
 	} {
-		if err := os.WriteFile(item.path, pem.EncodeToMemory(&pem.Block{Type: item.kind, Bytes: item.data}), 0600); err != nil {
+		if err := os.WriteFile(item.path, pem.EncodeToMemory(&pem.Block{
+			Type:  item.kind,
+			Bytes: item.data,
+		}), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	return files
 }
 
@@ -126,7 +142,11 @@ func TestRunnerMutualTLS(t *testing.T) {
 	untrustedCA := newTLSIssuer(t, "untrusted CA")
 	worker := workerCA.leaf(t, x509.ExtKeyUsageClientAuth, nil)
 	untrustedWorker := untrustedCA.leaf(t, x509.ExtKeyUsageClientAuth, nil)
-	job := Request{Cmd: []Command{{Args: []string{"fixture"}}}}
+	job := Request{
+		Cmd: []Command{{
+			Args: []string{"fixture"},
+		}},
+	}
 	for _, tc := range []struct {
 		name    string
 		trust   tlsIssuer
@@ -155,7 +175,10 @@ func TestRunnerMutualTLS(t *testing.T) {
 					w.WriteHeader(http.StatusNotFound)
 				}
 			}))
-			client, err := NewClient(config.GoJudgeClient{BaseURL: server.URL, TLS: clientTLSFiles(t, tc.trust, tc.client)})
+			client, err := NewClient(config.GoJudgeClient{
+				BaseURL: server.URL,
+				TLS:     clientTLSFiles(t, tc.trust, tc.client),
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -210,24 +233,34 @@ func TestRunnerTLSRejectsUnsafeConfiguration(t *testing.T) {
 	client := trust.leaf(t, x509.ExtKeyUsageClientAuth, nil)
 	files := clientTLSFiles(t, trust, client)
 	for _, tc := range []struct {
-		name, endpoint, message string
-		tls                     config.GoJudgeTLS
+		name     string
+		endpoint string
+		message  string
+		tls      config.GoJudgeTLS
 	}{
 		{"plain HTTP", "http://runner.test", "requires https", files},
 		{"missing key", "https://runner.test", "requires ca_file", config.GoJudgeTLS{
-			CAFile: files.CAFile, CertFile: files.CertFile,
+			CAFile:   files.CAFile,
+			CertFile: files.CertFile,
 		}},
 		{"invalid CA file", "https://runner.test", "no PEM certificates", config.GoJudgeTLS{
-			CAFile: files.KeyFile, CertFile: files.CertFile, KeyFile: files.KeyFile,
+			CAFile:   files.KeyFile,
+			CertFile: files.CertFile,
+			KeyFile:  files.KeyFile,
 		}},
 		{"invalid key", "https://runner.test", "cannot load", config.GoJudgeTLS{
-			CAFile: files.CAFile, CertFile: files.CertFile, KeyFile: files.CertFile,
+			CAFile:   files.CAFile,
+			CertFile: files.CertFile,
+			KeyFile:  files.CertFile,
 		}},
 		{"URL user info", "https://worker:fixture-marker@runner.test", "cannot contain credentials", files},
 		{"URL query", "https://runner.test?token=fixture-marker", "cannot contain credentials", files},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := NewClient(config.GoJudgeClient{BaseURL: tc.endpoint, TLS: tc.tls})
+			_, err := NewClient(config.GoJudgeClient{
+				BaseURL: tc.endpoint,
+				TLS:     tc.tls,
+			})
 			if err == nil || !strings.Contains(err.Error(), tc.message) || strings.Contains(err.Error(), "fixture-marker") {
 				t.Error("client did not reject the configuration with a redacted error")
 			}
@@ -247,12 +280,18 @@ func TestRunnerDoesNotFollowRedirects(t *testing.T) {
 		w.WriteHeader(http.StatusTemporaryRedirect)
 	}))
 	defer redirect.Close()
-	client, err := NewClient(config.GoJudgeClient{BaseURL: redirect.URL})
+	client, err := NewClient(config.GoJudgeClient{
+		BaseURL: redirect.URL,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	healthy := client.Healthy(context.Background())
-	_, err = client.Run(context.Background(), Request{Cmd: []Command{{Args: []string{"fixture"}}}})
+	_, err = client.Run(context.Background(), Request{
+		Cmd: []Command{{
+			Args: []string{"fixture"},
+		}},
+	})
 	if healthy || !errors.Is(err, ErrRequestFailed) || redirected.Load() != 0 {
 		t.Errorf("runner redirect was followed: healthy=%v requests=%d err=%v", healthy, redirected.Load(), err)
 	}
@@ -263,14 +302,19 @@ func BenchmarkRunnerHealth(b *testing.B) {
 	b.Run("HTTP", func(b *testing.B) {
 		server := httptest.NewServer(serve)
 		b.Cleanup(server.Close)
-		benchmarkHealth(b, config.GoJudgeClient{BaseURL: server.URL})
+		benchmarkHealth(b, config.GoJudgeClient{
+			BaseURL: server.URL,
+		})
 	})
 	b.Run("mTLS", func(b *testing.B) {
 		runnerCA := newTLSIssuer(b, "runner CA")
 		workerCA := newTLSIssuer(b, "worker CA")
 		server := localMTLS(b, runnerCA, workerCA, net.IPv4(127, 0, 0, 1), serve)
 		worker := workerCA.leaf(b, x509.ExtKeyUsageClientAuth, nil)
-		benchmarkHealth(b, config.GoJudgeClient{BaseURL: server.URL, TLS: clientTLSFiles(b, runnerCA, worker)})
+		benchmarkHealth(b, config.GoJudgeClient{
+			BaseURL: server.URL,
+			TLS:     clientTLSFiles(b, runnerCA, worker),
+		})
 	})
 }
 

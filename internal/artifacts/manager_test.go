@@ -18,6 +18,7 @@ func TestManagerStoresLargeLogsAsArtifacts(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("create filesystem store: %v", err)
+
 		return
 	}
 
@@ -31,6 +32,7 @@ func TestManagerStoresLargeLogsAsArtifacts(t *testing.T) {
 	}, store)
 	if err != nil {
 		t.Errorf("create artifact manager: %v", err)
+
 		return
 	}
 
@@ -39,6 +41,7 @@ func TestManagerStoresLargeLogsAsArtifacts(t *testing.T) {
 	processed, err := manager.ProcessResult(context.Background(), "11111111-1111-5111-8111-111111111111", result)
 	if err != nil {
 		t.Errorf("process result: %v", err)
+
 		return
 	}
 
@@ -53,6 +56,7 @@ func TestManagerStoresLargeLogsAsArtifacts(t *testing.T) {
 	}
 	if processed.Logs.StdoutArtifact == nil {
 		t.Error("expected stdout artifact reference")
+
 		return
 	}
 	ref := processed.Logs.StdoutArtifact
@@ -72,6 +76,7 @@ func TestManagerStoresLargeLogsAsArtifacts(t *testing.T) {
 	stored, err := store.Get(context.Background(), ref.Bucket, ref.Key)
 	if err != nil {
 		t.Errorf("get stored artifact: %v", err)
+
 		return
 	}
 	if string(stored) != "abcdefghijkl" {
@@ -94,6 +99,7 @@ func TestManagerLeavesSmallLogsInline(t *testing.T) {
 	}, store)
 	if err != nil {
 		t.Errorf("create artifact manager: %v", err)
+
 		return
 	}
 
@@ -102,6 +108,7 @@ func TestManagerLeavesSmallLogsInline(t *testing.T) {
 	processed, err := manager.ProcessResult(context.Background(), "11111111-1111-5111-8111-111111111111", result)
 	if err != nil {
 		t.Errorf("process result: %v", err)
+
 		return
 	}
 	if processed.Logs.Stdout != "small\n" {
@@ -138,11 +145,20 @@ func validArtifactRunResult() contracts.RunResult {
 }
 
 func TestPrivateLogsNeverBecomeArtifacts(t *testing.T) {
-	store, err := objectstore.NewFilesystemStore(objectstore.FilesystemConfig{RootDir: t.TempDir(), Bucket: "local"})
+	store, err := objectstore.NewFilesystemStore(objectstore.FilesystemConfig{
+		RootDir: t.TempDir(),
+		Bucket:  "local",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := NewManager(config.ArtifactStorageConfig{Enabled: true, Provider: "filesystem", Bucket: "local", InlineMaxBytes: 0, MaxBytes: 1024}, store)
+	m, err := NewManager(config.ArtifactStorageConfig{
+		Enabled:        true,
+		Provider:       "filesystem",
+		Bucket:         "local",
+		InlineMaxBytes: 0,
+		MaxBytes:       1024,
+	}, store)
 	if err != nil {
 		t.Fatal(err)
 	}

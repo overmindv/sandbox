@@ -23,6 +23,7 @@ func BenchmarkBuildCommandPythonPytest(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		if _, err := registry.BuildCommand(context.Background(), req); err != nil {
 			b.Errorf("build command: %v", err)
+
 			return
 		}
 	}
@@ -50,6 +51,7 @@ func BenchmarkBuildCommandPythonPytestManyFiles(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		if _, err := registry.BuildCommand(context.Background(), req); err != nil {
 			b.Errorf("build command with many files: %v", err)
+
 			return
 		}
 	}
@@ -69,6 +71,7 @@ func BenchmarkBuildCommandPythonPytestParallel(b *testing.B) {
 		for pb.Next() {
 			if _, err := registry.BuildCommand(ctx, req); err != nil {
 				b.Errorf("build command in parallel: %v", err)
+
 				return
 			}
 		}
@@ -87,9 +90,12 @@ func BenchmarkParsePytestReport(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		result := ParsePytestResult(PytestResultInput{Raw: raw})
+		result := ParsePytestResult(PytestResultInput{
+			Raw: raw,
+		})
 		if result.Status != contracts.StatusPassed {
 			b.Errorf("expected passed, got %q", result.Status)
+
 			return
 		}
 	}
@@ -100,13 +106,16 @@ func benchmarkPythonRegistry(b *testing.B) *languages.Registry {
 	manifest, err := languages.LoadManifest("configs/languages.yaml")
 	if err != nil {
 		b.Errorf("load manifest: %v", err)
+
 		return nil
 	}
 	registry, err := languages.NewRegistry(manifest, NewAdapter(), golang.NewAdapter())
 	if err != nil {
 		b.Errorf("new registry: %v", err)
+
 		return nil
 	}
+
 	return registry
 }
 
@@ -122,5 +131,6 @@ func benchmarkPytestReport(count int) string {
 		builder.WriteString(`","status":"passed","duration_ms":1}`)
 	}
 	builder.WriteString(`]}`)
+
 	return builder.String()
 }

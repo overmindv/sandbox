@@ -17,6 +17,7 @@ func TestKubernetesManifestsParseAndContainRequiredObjects(t *testing.T) {
 	manifests, err := loadManifests(".")
 	if err != nil {
 		t.Errorf("load manifests: %v", err)
+
 		return
 	}
 
@@ -55,6 +56,7 @@ func TestWorkerDeploymentSecurityBaseline(t *testing.T) {
 	manifest, err := findManifest(".", "Deployment", "sandbox-worker")
 	if err != nil {
 		t.Errorf("find deployment: %v", err)
+
 		return
 	}
 
@@ -79,6 +81,7 @@ func TestWorkerDeploymentSecurityBaseline(t *testing.T) {
 	containers := listValue(podSpec["containers"])
 	if len(containers) != 1 {
 		t.Errorf("expected one worker container, got %d", len(containers))
+
 		return
 	}
 	container := mapValue(containers[0])
@@ -98,6 +101,7 @@ func TestRuntimeDeploymentHardeningBaseline(t *testing.T) {
 	manifest, err := findManifest(".", "Deployment", "gojudge")
 	if err != nil {
 		t.Errorf("find runtime deployment: %v", err)
+
 		return
 	}
 
@@ -108,6 +112,7 @@ func TestRuntimeDeploymentHardeningBaseline(t *testing.T) {
 	container, ok := containerByName(podSpec, "gojudge")
 	if !ok {
 		t.Error("expected gojudge container")
+
 		return
 	}
 	if len(listValue(container["env"])) != 0 || len(listValue(container["envFrom"])) != 0 {
@@ -246,6 +251,7 @@ func TestRuntimeNetworkPolicyDeniesAllEgress(t *testing.T) {
 	manifest, err := findManifest(".", "NetworkPolicy", "gojudge-runtime")
 	if err != nil {
 		t.Errorf("find runtime network policy: %v", err)
+
 		return
 	}
 
@@ -287,6 +293,7 @@ func TestWorkerNetworkPolicyBlocksMetadataEndpointRanges(t *testing.T) {
 	manifest, err := findManifest(".", "NetworkPolicy", "sandbox-worker")
 	if err != nil {
 		t.Errorf("find worker network policy: %v", err)
+
 		return
 	}
 
@@ -299,6 +306,7 @@ func TestManifestsDoNotUseHostPathOrDockerSocket(t *testing.T) {
 	manifests, err := loadManifests(".")
 	if err != nil {
 		t.Errorf("load manifests: %v", err)
+
 		return
 	}
 
@@ -355,6 +363,7 @@ func loadManifests(dir string) ([]manifest, error) {
 				if errors.Is(err, io.EOF) {
 					break
 				}
+
 				return nil, err
 			}
 			if len(doc) == 0 {
@@ -372,6 +381,7 @@ func loadManifests(dir string) ([]manifest, error) {
 			})
 		}
 	}
+
 	return manifests, nil
 }
 
@@ -385,12 +395,14 @@ func findManifest(dir string, kind string, name string) (manifest, error) {
 			return manifest, nil
 		}
 	}
+
 	return manifest{}, errors.New("manifest not found")
 }
 
 func podSpecFromDeployment(manifest manifest) map[string]any {
 	spec := mapValue(manifest.Raw["spec"])
 	template := mapValue(spec["template"])
+
 	return mapValue(template["spec"])
 }
 
@@ -401,6 +413,7 @@ func containerByName(podSpec map[string]any, name string) (map[string]any, bool)
 			return containerMap, true
 		}
 	}
+
 	return nil, false
 }
 
@@ -412,6 +425,7 @@ func mapValue(value any) map[string]any {
 	if typed == nil {
 		return map[string]any{}
 	}
+
 	return typed
 }
 
@@ -420,6 +434,7 @@ func listValue(value any) []any {
 		return nil
 	}
 	typed, _ := value.([]any)
+
 	return typed
 }
 
@@ -432,6 +447,7 @@ func stringList(value any) []string {
 			result = append(result, text)
 		}
 	}
+
 	return result
 }
 
@@ -441,6 +457,7 @@ func containsString(values []string, target string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -451,8 +468,10 @@ func hasMemoryEmptyDir(volumes []any, name string) bool {
 			continue
 		}
 		emptyDir := mapValue(volumeMap["emptyDir"])
+
 		return emptyDir["medium"] == "Memory" && emptyDir["sizeLimit"] != ""
 	}
+
 	return false
 }
 
@@ -468,5 +487,6 @@ func networkPolicyExceptsCIDR(manifest manifest, cidr string) bool {
 			}
 		}
 	}
+
 	return false
 }

@@ -18,7 +18,10 @@ func TestBuildsExecutionCommand(t *testing.T) {
 	req := executionRequest()
 	req.Code.Entrypoint = "src/-entry.mjs"
 	req.Code.Files[0].Path = req.Code.Entrypoint
-	req.Code.Files = append(req.Code.Files, contracts.SourceFile{Path: "src/data.json", ContentB64: "e30="})
+	req.Code.Files = append(req.Code.Files, contracts.SourceFile{
+		Path:       "src/data.json",
+		ContentB64: "e30=",
+	})
 	req.Metadata = map[string]any{"NODE_OPTIONS": "ignored"}
 	resolved := resolvedJavaScript(t)
 	command, err := NewAdapter().BuildCommand(t.Context(), req, resolved)
@@ -68,11 +71,17 @@ func TestRejectsInvalidWorkspaces(t *testing.T) {
 			r.Code.Entrypoint = "data.json"
 		}},
 		{"file extension", func(r *contracts.RunRequest, _ *languages.ResolvedLanguage) {
-			r.Code.Files = append(r.Code.Files, contracts.SourceFile{Path: "notes.txt", ContentB64: "YQ=="})
+			r.Code.Files = append(r.Code.Files, contracts.SourceFile{
+				Path:       "notes.txt",
+				ContentB64: "YQ==",
+			})
 		}},
 		{"too many files", func(r *contracts.RunRequest, resolved *languages.ResolvedLanguage) {
 			resolved.Version.FilePolicy.MaxFiles = 1
-			r.Code.Files = append(r.Code.Files, contracts.SourceFile{Path: "data.json", ContentB64: "e30="})
+			r.Code.Files = append(r.Code.Files, contracts.SourceFile{
+				Path:       "data.json",
+				ContentB64: "e30=",
+			})
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -112,7 +121,8 @@ func BenchmarkBuildCommand(b *testing.B) {
 	req := executionRequest()
 	for index := 1; index < 32; index++ {
 		req.Code.Files = append(req.Code.Files, contracts.SourceFile{
-			Path: fmt.Sprintf("module%d.js", index), ContentB64: req.Code.Files[0].ContentB64,
+			Path:       fmt.Sprintf("module%d.js", index),
+			ContentB64: req.Code.Files[0].ContentB64,
 		})
 	}
 	resolved := resolvedJavaScript(b)
@@ -128,12 +138,28 @@ func BenchmarkBuildCommand(b *testing.B) {
 
 func executionRequest() contracts.RunRequest {
 	return contracts.RunRequest{
-		Language: contracts.LanguageSpec{ID: AdapterName, Version: "24"},
-		Code: contracts.CodeSpec{Files: []contracts.SourceFile{
-			{Path: "solution.js", ContentB64: base64.StdEncoding.EncodeToString([]byte("console.log(1)\n"))},
-		}},
-		Execution: &contracts.ExecutionSpec{Mode: contracts.ExecutionMode, Inputs: []string{"1", "2"}},
-		Limits:    contracts.Limits{CPUms: 1000, Wallms: 1500, MemoryMB: 128, PIDs: 32},
+		Language: contracts.LanguageSpec{
+			ID:      AdapterName,
+			Version: "24",
+		},
+		Code: contracts.CodeSpec{
+			Files: []contracts.SourceFile{
+				{
+					Path:       "solution.js",
+					ContentB64: base64.StdEncoding.EncodeToString([]byte("console.log(1)\n")),
+				},
+			},
+		},
+		Execution: &contracts.ExecutionSpec{
+			Mode:   contracts.ExecutionMode,
+			Inputs: []string{"1", "2"},
+		},
+		Limits: contracts.Limits{
+			CPUms:    1000,
+			Wallms:   1500,
+			MemoryMB: 128,
+			PIDs:     32,
+		},
 	}
 }
 
@@ -145,9 +171,13 @@ func resolvedJavaScript(t testing.TB) languages.ResolvedLanguage {
 	}
 	for _, language := range manifest.Languages {
 		if language.ID == AdapterName {
-			return languages.ResolvedLanguage{Language: language, Version: language.Versions[0]}
+			return languages.ResolvedLanguage{
+				Language: language,
+				Version:  language.Versions[0],
+			}
 		}
 	}
 	t.Fatal("JavaScript is missing from the manifest")
+
 	return languages.ResolvedLanguage{}
 }

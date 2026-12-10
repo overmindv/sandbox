@@ -41,7 +41,10 @@ func checkAttemptRequestHash(t *testing.T, factory hashStoreFactory, retryState 
 				t.Fatal("reserve contract attempt:", err)
 			}
 			result := validStorageRunResult(req)
-			result.Tests = []contracts.TestCaseResult{{Name: "fixture", Status: "passed"}}
+			result.Tests = []contracts.TestCaseResult{{
+				Name:   "fixture",
+				Status: "passed",
+			}}
 			result.Logs.StdoutArtifact = &contracts.ArtifactReference{
 				Provider: "s3",
 				Key:      "fixture/stdout.txt",
@@ -74,19 +77,46 @@ func checkAttemptRequestHash(t *testing.T, factory hashStoreFactory, retryState 
 				name   string
 				change func(*contracts.RunRequest)
 			}{
-				{name: "code", change: func(r *contracts.RunRequest) {
-					r.Code.Files[0].ContentB64 = base64.StdEncoding.EncodeToString([]byte("print(42)\n"))
-				}},
-				{name: "tests", change: func(r *contracts.RunRequest) {
-					r.Tests.Files[0].ContentB64 = base64.StdEncoding.EncodeToString([]byte("assert False\n"))
-				}},
-				{name: "limits", change: func(r *contracts.RunRequest) { r.Limits.CPUms++ }},
-				{name: "language id", change: func(r *contracts.RunRequest) { r.Language.ID = "go" }},
-				{name: "language version", change: func(r *contracts.RunRequest) { r.Language.Version = "3.13" }},
-				{name: "task", change: func(r *contracts.RunRequest) { r.TaskID = "55555555-5555-4555-8555-555555555555" }},
-				{name: "user", change: func(r *contracts.RunRequest) { r.UserID = "66666666-6666-4666-8666-666666666666" }},
-				{name: "submission", change: func(r *contracts.RunRequest) { r.SubmissionID = "77777777-7777-4777-8777-777777777777" }},
-				{name: "metadata", change: func(r *contracts.RunRequest) { r.Metadata["task_version_id"] = "88888888-8888-4888-8888-888888888888" }},
+				{
+					name: "code",
+					change: func(r *contracts.RunRequest) {
+						r.Code.Files[0].ContentB64 = base64.StdEncoding.EncodeToString([]byte("print(42)\n"))
+					},
+				},
+				{
+					name: "tests",
+					change: func(r *contracts.RunRequest) {
+						r.Tests.Files[0].ContentB64 = base64.StdEncoding.EncodeToString([]byte("assert False\n"))
+					},
+				},
+				{
+					name:   "limits",
+					change: func(r *contracts.RunRequest) { r.Limits.CPUms++ },
+				},
+				{
+					name:   "language id",
+					change: func(r *contracts.RunRequest) { r.Language.ID = "go" },
+				},
+				{
+					name:   "language version",
+					change: func(r *contracts.RunRequest) { r.Language.Version = "3.13" },
+				},
+				{
+					name:   "task",
+					change: func(r *contracts.RunRequest) { r.TaskID = "55555555-5555-4555-8555-555555555555" },
+				},
+				{
+					name:   "user",
+					change: func(r *contracts.RunRequest) { r.UserID = "66666666-6666-4666-8666-666666666666" },
+				},
+				{
+					name:   "submission",
+					change: func(r *contracts.RunRequest) { r.SubmissionID = "77777777-7777-4777-8777-777777777777" },
+				},
+				{
+					name:   "metadata",
+					change: func(r *contracts.RunRequest) { r.Metadata["task_version_id"] = "88888888-8888-4888-8888-888888888888" },
+				},
 			} {
 				changed := copyHashRequest(t, req)
 				mutation.change(&changed)

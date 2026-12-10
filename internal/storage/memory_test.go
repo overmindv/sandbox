@@ -18,6 +18,7 @@ func TestMemoryRunStoreReserveCompleteAndDuplicateResult(t *testing.T) {
 	reservation, err := store.ReserveAttempt(context.Background(), req, "worker-1")
 	if err != nil {
 		t.Errorf("reserve attempt: %v", err)
+
 		return
 	}
 	if reservation.State != storage.AttemptReserved {
@@ -27,12 +28,14 @@ func TestMemoryRunStoreReserveCompleteAndDuplicateResult(t *testing.T) {
 	result := validStorageRunResult(req)
 	if err := store.CompleteAttempt(context.Background(), result); err != nil {
 		t.Errorf("complete attempt: %v", err)
+
 		return
 	}
 
 	duplicate, err := store.ReserveAttempt(context.Background(), req, "worker-2")
 	if err != nil {
 		t.Errorf("reserve duplicate attempt: %v", err)
+
 		return
 	}
 	if duplicate.State != storage.AttemptDuplicateCompleted {
@@ -45,6 +48,7 @@ func TestMemoryRunStoreReserveCompleteAndDuplicateResult(t *testing.T) {
 	known, ok, err := store.GetAttemptResult(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("get attempt result: %v", err)
+
 		return
 	}
 	if !ok {
@@ -61,12 +65,14 @@ func TestMemoryRunStoreDuplicateRunningAttempt(t *testing.T) {
 
 	if _, err := store.ReserveAttempt(context.Background(), req, "worker-1"); err != nil {
 		t.Errorf("reserve attempt: %v", err)
+
 		return
 	}
 
 	duplicate, err := store.ReserveAttempt(context.Background(), req, "worker-2")
 	if err != nil {
 		t.Errorf("reserve duplicate attempt: %v", err)
+
 		return
 	}
 	if duplicate.State != storage.AttemptDuplicateRunning {
@@ -80,6 +86,7 @@ func TestMemoryRunStoreRetryableFailureCanBeReservedAgain(t *testing.T) {
 
 	if _, err := store.ReserveAttempt(context.Background(), req, "worker-1"); err != nil {
 		t.Errorf("reserve attempt: %v", err)
+
 		return
 	}
 	if err := store.FailAttempt(context.Background(), storage.AttemptFailure{
@@ -94,16 +101,19 @@ func TestMemoryRunStoreRetryableFailureCanBeReservedAgain(t *testing.T) {
 		FailedAt:         time.Now().UTC(),
 	}); err != nil {
 		t.Errorf("fail attempt: %v", err)
+
 		return
 	}
 
 	attempt, ok, err := store.GetAttempt(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("get failed attempt: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected failed attempt")
+
 		return
 	}
 	if attempt.Status != storage.AttemptStatusFailedInternal {
@@ -116,6 +126,7 @@ func TestMemoryRunStoreRetryableFailureCanBeReservedAgain(t *testing.T) {
 	reservation, err := store.ReserveAttempt(context.Background(), req, "worker-2")
 	if err != nil {
 		t.Errorf("reserve retry attempt: %v", err)
+
 		return
 	}
 	if reservation.State != storage.AttemptReserved {
@@ -125,10 +136,12 @@ func TestMemoryRunStoreRetryableFailureCanBeReservedAgain(t *testing.T) {
 	attempt, ok, err = store.GetAttempt(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("get retried attempt: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected retried attempt")
+
 		return
 	}
 	if attempt.Status != storage.AttemptStatusRunning {
@@ -144,6 +157,7 @@ func TestMemoryRunStoreAttemptConflict(t *testing.T) {
 	req := validStorageRunRequest()
 	if _, err := store.ReserveAttempt(context.Background(), req, "worker-1"); err != nil {
 		t.Errorf("reserve attempt: %v", err)
+
 		return
 	}
 
@@ -160,12 +174,14 @@ func TestMemoryRunStoreIdempotencyKeyBinding(t *testing.T) {
 	req := validStorageRunRequest()
 	if _, err := store.ReserveAttempt(context.Background(), req, "worker-1"); err != nil {
 		t.Errorf("reserve attempt: %v", err)
+
 		return
 	}
 
 	binding, err := store.BindIdempotencyKey(context.Background(), "key-1", req.AttemptID)
 	if err != nil {
 		t.Errorf("bind idempotency key: %v", err)
+
 		return
 	}
 	if !binding.Created {
@@ -175,6 +191,7 @@ func TestMemoryRunStoreIdempotencyKeyBinding(t *testing.T) {
 	binding, err = store.BindIdempotencyKey(context.Background(), "key-1", req.AttemptID)
 	if err != nil {
 		t.Errorf("bind same idempotency key: %v", err)
+
 		return
 	}
 	if binding.Created {
@@ -193,16 +210,19 @@ func TestMemoryRunStoreCreatesProductionSnapshot(t *testing.T) {
 
 	if _, err := store.ReserveAttempt(context.Background(), req, "worker-1"); err != nil {
 		t.Errorf("reserve attempt: %v", err)
+
 		return
 	}
 
 	run, ok, err := store.GetRunBySubmission(context.Background(), req.SubmissionID)
 	if err != nil {
 		t.Errorf("get run by submission: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected run to be stored")
+
 		return
 	}
 	if run.RunID == "" {
@@ -215,10 +235,12 @@ func TestMemoryRunStoreCreatesProductionSnapshot(t *testing.T) {
 	attempt, ok, err := store.GetAttempt(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("get attempt: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected attempt to be stored")
+
 		return
 	}
 	if attempt.RunID != run.RunID {
@@ -231,10 +253,12 @@ func TestMemoryRunStoreCreatesProductionSnapshot(t *testing.T) {
 	files, err := store.ListRunFiles(context.Background(), run.RunID)
 	if err != nil {
 		t.Errorf("list run files: %v", err)
+
 		return
 	}
 	if len(files) != 2 {
 		t.Errorf("expected source and test file snapshots, got %d", len(files))
+
 		return
 	}
 	if files[0].Kind != storage.RunFileKindSource || files[1].Kind != storage.RunFileKindTest {
@@ -244,10 +268,12 @@ func TestMemoryRunStoreCreatesProductionSnapshot(t *testing.T) {
 	tests, err := store.ListRunTests(context.Background(), run.RunID)
 	if err != nil {
 		t.Errorf("list run tests: %v", err)
+
 		return
 	}
 	if len(tests) != 1 {
 		t.Errorf("expected one run test snapshot, got %d", len(tests))
+
 		return
 	}
 	if tests[0].Name != "test_solution.py" {
@@ -261,6 +287,7 @@ func TestMemoryRunStoreStoresAttemptResultsArtifactsAndOutbox(t *testing.T) {
 
 	if _, err := store.ReserveAttempt(context.Background(), req, "worker-1"); err != nil {
 		t.Errorf("reserve attempt: %v", err)
+
 		return
 	}
 
@@ -271,21 +298,33 @@ func TestMemoryRunStoreStoresAttemptResultsArtifactsAndOutbox(t *testing.T) {
 		Truncated: true,
 	}
 	result.Tests = []contracts.TestCaseResult{
-		{Name: "test_add", Status: "passed", DurationMS: 3},
-		{Name: "test_subtract", Status: "failed", DurationMS: 5, Message: "expected 1"},
+		{
+			Name:       "test_add",
+			Status:     "passed",
+			DurationMS: 3,
+		},
+		{
+			Name:       "test_subtract",
+			Status:     "failed",
+			DurationMS: 5,
+			Message:    "expected 1",
+		},
 	}
 	if err := store.CompleteAttempt(context.Background(), result); err != nil {
 		t.Errorf("complete attempt: %v", err)
+
 		return
 	}
 
 	attempt, ok, err := store.GetAttempt(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("get attempt: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected attempt to be stored")
+
 		return
 	}
 	if attempt.Status != storage.AttemptStatusCompleted {
@@ -295,10 +334,12 @@ func TestMemoryRunStoreStoresAttemptResultsArtifactsAndOutbox(t *testing.T) {
 	testResults, err := store.ListAttemptTestResults(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("list attempt test results: %v", err)
+
 		return
 	}
 	if len(testResults) != 2 {
 		t.Errorf("expected two test result rows, got %d", len(testResults))
+
 		return
 	}
 	if testResults[1].Status != "failed" {
@@ -308,10 +349,12 @@ func TestMemoryRunStoreStoresAttemptResultsArtifactsAndOutbox(t *testing.T) {
 	artifacts, err := store.ListArtifacts(context.Background(), attempt.RunID, req.AttemptID)
 	if err != nil {
 		t.Errorf("list artifacts: %v", err)
+
 		return
 	}
 	if len(artifacts) != 2 {
 		t.Errorf("expected stdout and stderr artifacts, got %d", len(artifacts))
+
 		return
 	}
 	if artifacts[0].ContentType == "" || artifacts[1].ContentType == "" {
@@ -324,20 +367,26 @@ func TestMemoryRunStoreStoresAttemptResultsArtifactsAndOutbox(t *testing.T) {
 	event, err := storage.ResultOutboxEvent(attempt.RunID, result, "code-execution.results.v1", time.Now().UTC())
 	if err != nil {
 		t.Errorf("build outbox event: %v", err)
+
 		return
 	}
 	if _, err := store.AppendOutboxEvent(context.Background(), event); err != nil {
 		t.Errorf("append outbox event: %v", err)
+
 		return
 	}
 
-	pending, err := store.ListOutboxEvents(context.Background(), storage.OutboxFilter{Status: storage.OutboxStatusPending})
+	pending, err := store.ListOutboxEvents(context.Background(), storage.OutboxFilter{
+		Status: storage.OutboxStatusPending,
+	})
 	if err != nil {
 		t.Errorf("list pending outbox: %v", err)
+
 		return
 	}
 	if len(pending) != 1 {
 		t.Errorf("expected one pending outbox event, got %d", len(pending))
+
 		return
 	}
 	if pending[0].EventType != storage.OutboxEventRunResultReady {
@@ -346,11 +395,15 @@ func TestMemoryRunStoreStoresAttemptResultsArtifactsAndOutbox(t *testing.T) {
 
 	if err := store.MarkOutboxPublished(context.Background(), pending[0].EventID, time.Now().UTC()); err != nil {
 		t.Errorf("mark outbox published: %v", err)
+
 		return
 	}
-	pending, err = store.ListOutboxEvents(context.Background(), storage.OutboxFilter{Status: storage.OutboxStatusPending})
+	pending, err = store.ListOutboxEvents(context.Background(), storage.OutboxFilter{
+		Status: storage.OutboxStatusPending,
+	})
 	if err != nil {
 		t.Errorf("list pending outbox after publish: %v", err)
+
 		return
 	}
 	if len(pending) != 0 {
@@ -374,6 +427,7 @@ func TestMemoryRunStoreWorkerInventory(t *testing.T) {
 		UpdatedAt:        now,
 	}); err != nil {
 		t.Errorf("upsert worker instance: %v", err)
+
 		return
 	}
 	if err := store.ReplaceWorkerCapabilities(context.Background(), "worker-1", []storage.WorkerCapabilityRecord{
@@ -389,16 +443,19 @@ func TestMemoryRunStoreWorkerInventory(t *testing.T) {
 		},
 	}); err != nil {
 		t.Errorf("replace worker capabilities: %v", err)
+
 		return
 	}
 
 	worker, ok, err := store.GetWorkerInstance(context.Background(), "worker-1")
 	if err != nil {
 		t.Errorf("get worker instance: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected worker instance")
+
 		return
 	}
 	if worker.ExecutorType != "fake" || worker.Status != storage.WorkerStatusActive {
@@ -408,10 +465,12 @@ func TestMemoryRunStoreWorkerInventory(t *testing.T) {
 	capabilities, err := store.ListWorkerCapabilities(context.Background(), "worker-1")
 	if err != nil {
 		t.Errorf("list worker capabilities: %v", err)
+
 		return
 	}
 	if len(capabilities) != 2 {
 		t.Errorf("expected two capabilities, got %d", len(capabilities))
+
 		return
 	}
 	if capabilities[0].LanguageID != "go" || capabilities[1].LanguageID != "python" {
@@ -429,29 +488,35 @@ func TestMemoryRunStoreGroupsEquivalentAttemptsUnderSameRun(t *testing.T) {
 
 	if _, err := store.ReserveAttempt(context.Background(), req, "worker-1"); err != nil {
 		t.Errorf("reserve first attempt: %v", err)
+
 		return
 	}
 	if _, err := store.ReserveAttempt(context.Background(), second, "worker-2"); err != nil {
 		t.Errorf("reserve second attempt: %v", err)
+
 		return
 	}
 
 	firstAttempt, ok, err := store.GetAttempt(context.Background(), req.AttemptID)
 	if err != nil {
 		t.Errorf("get first attempt: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected first attempt")
+
 		return
 	}
 	secondAttempt, ok, err := store.GetAttempt(context.Background(), second.AttemptID)
 	if err != nil {
 		t.Errorf("get second attempt: %v", err)
+
 		return
 	}
 	if !ok {
 		t.Error("expected second attempt")
+
 		return
 	}
 	if firstAttempt.RunID != secondAttempt.RunID {
@@ -503,6 +568,7 @@ func validStorageRunRequest() contracts.RunRequest {
 
 func validStorageRunResult(req contracts.RunRequest) contracts.RunResult {
 	exitCode := 0
+
 	return contracts.RunResult{
 		SchemaVersion: contracts.RunResultSchemaVersion,
 		SubmissionID:  req.SubmissionID,

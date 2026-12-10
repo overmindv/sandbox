@@ -9,7 +9,11 @@ import (
 )
 
 func TestDeadLetterNeverContainsPrivatePayload(t *testing.T) {
-	msg := Message{Key: []byte("SECRET-KEY"), Value: []byte(`{"hidden":"SECRET-INPUT"}`), Headers: map[string]string{"authorization": "SECRET-TOKEN"}}
+	msg := Message{
+		Key:     []byte("SECRET-KEY"),
+		Value:   []byte(`{"hidden":"SECRET-INPUT"}`),
+		Headers: map[string]string{"authorization": "SECRET-TOKEN"},
+	}
 	dlq := NewDeadLetterFromMessage(msg, "invalid_request", errors.New("SECRET-ERROR"), false, 0, "worker", time.Now())
 	payload, _ := json.Marshal(dlq)
 	if dlq.OriginalPayloadB64 != nil || len(dlq.OriginalHeaders) > 0 || strings.Contains(string(payload), "SECRET") {
@@ -18,8 +22,17 @@ func TestDeadLetterNeverContainsPrivatePayload(t *testing.T) {
 }
 
 func TestDeadLetterEnvelopeRedactsUntrustedIdentifiers(t *testing.T) {
-	p := &Processor{Topics: TopicNames{DeadLetter: "dlq"}, WorkerID: "worker", Now: time.Now}
-	letter := NewDeadLetterFromMessage(Message{Topic: "requests", Value: []byte("SECRET")}, "invalid_request", errors.New("SECRET"), false, 0, "worker", time.Now())
+	p := &Processor{
+		Topics: TopicNames{
+			DeadLetter: "dlq",
+		},
+		WorkerID: "worker",
+		Now:      time.Now,
+	}
+	letter := NewDeadLetterFromMessage(Message{
+		Topic: "requests",
+		Value: []byte("SECRET"),
+	}, "invalid_request", errors.New("SECRET"), false, 0, "worker", time.Now())
 	letter.TraceID = "SECRET-TRACE"
 	letter.SubmissionID = "SECRET-SUBMISSION"
 	letter.AttemptID = "SECRET-ATTEMPT"
